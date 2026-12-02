@@ -446,7 +446,7 @@ Pebble.addEventListener('webviewclosed', function(e) {
   delete raw.Lang;
   delete raw.TrendFill;
   var dict = Clay.prepareSettingsForAppMessage(raw);
-  Pebble.sendAppMessage(dict, function() {}, function() {});
+  sendWatchMessage(dict);
 });
 
 function parseIsoMinutes(isoStr) {
@@ -517,10 +517,155 @@ function readTextProp(props, key) {
   return '';
 }
 
+var PLUGIN_MAX_STALENESS_MS = 30 * 60 * 1000;
+var TREND_STALE_MS = 45 * 60 * 1000;
+var RESUB_FALLBACK_MS = 4500;
+
 var s_pluginWeatherActive = false;
+var s_lastLocationAt = 0;
+var s_lastTrendAt = 0;
 var s_pluginFallbackTimer = null;
+var s_trendResubTimer = null;
 var s_wxLocationSub = null;
 var s_wxHourSub = null;
+
+// Serial AppMessage queue with one backoff retry to prevent concurrent
+// weather/location + weather/hour sends from colliding with APP_MSG_BUSY.
+var s_msgQueue = [];
+var s_msgSending = false;
+
+function drainWatchMessages() {
+  if (s_msgSending || !s_msgQueue.length) return;
+  s_msgSending = true;
+  var item = s_msgQueue.shift();
+  Pebble.sendAppMessage(
+    item.dict,
+    function() {
+      s_msgSending = false;
+      if (item.onSuccess) item.onSuccess();
+      drainWatchMessages();
+    },
+    function(err) {
+      console.log('[Suunto] sendAppMessage failed: ' + JSON.stringify(err));
+      if (item.retries > 0) {
+        item.retries--;
+        setTimeout(function() {
+          s_msgSending = false;
+          s_msgQueue.unshift(item);
+          drainWatchMessages();
+        }, 350);
+      } else {
+        s_msgSending = false;
+        if (item.onFail) item.onFail(err);
+        drainWatchMessages();
+      }
+    }
+  );
+}
+
+function sendWatchMessage(dict, onSuccess, onFail) {
+  s_msgQueue.push({ dict: dict, onSuccess: onSuccess, onFail: onFail, retries: 1 });
+  drainWatchMessages();
+}
+
+function isTrendStale() {
+  return !s_lastTrendAt || (Date.now() - s_lastTrendAt > TREND_STALE_MS);
+}
+
+function isLocationStale() {
+  return !s_lastLocationAt || (Date.now() - s_lastLocationAt > TREND_STALE_MS);
+}
+
+function localHourIsoPrefix(dateObj) {
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  return dateObj.getFullYear() + '-' +
+    pad2(dateObj.getMonth() + 1) + '-' +
+    pad2(dateObj.getDate()) + 'T' +
+    pad2(dateObj.getHours()) + ':00';
+}
+
+function readInstanceHour(props) {
+  if (!props) return null;
+  var keys = ['timestamp', 'time', 'starts_at', 'hour'];
+  for (var i = 0; i < keys.length; i++) {
+    var p = props[keys[i]];
+    if (p && p.timestamp && typeof p.timestamp.value === 'number' && !isNaN(p.timestamp.value)) {
+      var ts = p.timestamp.value;
+      var ms = ts > 1e12 ? ts : ts * 1000;
+      return new Date(ms).getHours();
+    }
+  }
+  return null;
+}
+
+function unsubscribeHandle(sub) {
+  if (sub && typeof sub.unsubscribe === 'function') {
+    try { sub.unsubscribe(); } catch (e) {}
+  }
+}
+
+function subscribeWeatherHour() {
+  if (typeof Pebble === 'undefined' || typeof Pebble.subscribeToSource !== 'function') {
+    return false;
+  }
+  unsubscribeHandle(s_wxHourSub);
+  s_wxHourSub = null;
+  try {
+    s_wxHourSub = Pebble.subscribeToSource({
+      category: 'weather',
+      item: 'hour',
+      maxStalenessMs: PLUGIN_MAX_STALENESS_MS,
+      onData: function(envelope) {
+        var instances = envelope && envelope.instances;
+        if (!instances || instances.length < 2) return;
+        var trend = [];
+        var firstHour = null;
+        for (var i = 0; i < Math.min(12, instances.length); i++) {
+          var props = instances[i].properties;
+          var t = readNumProp(props, 'temperature');
+          if (t !== null) {
+            if (firstHour === null) {
+              firstHour = readInstanceHour(props);
+            }
+            trend.push(Math.max(0, Math.min(255, Math.round(t) + 50)));
+          }
+        }
+        if (trend.length >= 2) {
+          var anchorHour = (firstHour !== null && firstHour >= 0 && firstHour <= 23)
+            ? firstHour
+            : new Date().getHours();
+          var msg = {
+            'Trend': trend,
+            'TrendHour': anchorHour
+          };
+          console.log('[Suunto] Official Weather plugin hourly trend: ' + trend.length + ' pts @' + anchorHour + 'h');
+          sendWatchMessage(msg, function() {
+            s_lastTrendAt = Date.now();
+            if (s_trendResubTimer) {
+              clearTimeout(s_trendResubTimer);
+              s_trendResubTimer = null;
+            }
+          });
+        }
+      },
+      onError: function(err) {
+        console.log('[Suunto] Official Weather hourly error: ' + JSON.stringify(err));
+        if (s_trendResubTimer) {
+          clearTimeout(s_trendResubTimer);
+          s_trendResubTimer = null;
+        }
+        if (isTrendStale()) {
+          var trendOnly = s_pluginWeatherActive && !isLocationStale();
+          fetchWeatherOpenMeteo(trendOnly);
+        }
+      }
+    });
+    return true;
+  } catch (e) {
+    console.log('[Suunto] Official Weather hourly subscribe exception: ' + e);
+    return false;
+  }
+}
 
 function subscribeOfficialWeather() {
   if (typeof Pebble === 'undefined' || typeof Pebble.subscribeToSource !== 'function') {
@@ -528,9 +673,11 @@ function subscribeOfficialWeather() {
     return false;
   }
   try {
+    unsubscribeHandle(s_wxLocationSub);
     s_wxLocationSub = Pebble.subscribeToSource({
       category: 'weather',
       item: 'location',
+      maxStalenessMs: PLUGIN_MAX_STALENESS_MS,
       onData: function(envelope) {
         var instances = envelope && envelope.instances;
         if (!instances || !instances.length) return;
@@ -538,6 +685,7 @@ function subscribeOfficialWeather() {
         var temp = readNumProp(props, 'temperature');
         if (temp === null) return;
         s_pluginWeatherActive = true;
+        s_lastLocationAt = Date.now();
         if (s_pluginFallbackTimer) {
           clearTimeout(s_pluginFallbackTimer);
           s_pluginFallbackTimer = null;
@@ -553,49 +701,24 @@ function subscribeOfficialWeather() {
         if (lo !== null) msg.TLow = Math.round(lo);
         if (feels !== null) msg.Feels = Math.round(feels);
         console.log('[Suunto] Official Weather plugin location: ' + JSON.stringify(msg));
-        Pebble.sendAppMessage(msg, function() {}, function() {});
+        sendWatchMessage(msg);
       },
       onError: function(err) {
         console.log('[Suunto] Official Weather plugin error: ' + JSON.stringify(err));
-        if (!s_pluginWeatherActive) {
-          fetchWeatherOpenMeteo();
+        if (!s_pluginWeatherActive || isLocationStale()) {
+          fetchWeatherOpenMeteo(false);
         }
       }
     });
 
-    s_wxHourSub = Pebble.subscribeToSource({
-      category: 'weather',
-      item: 'hour',
-      onData: function(envelope) {
-        var instances = envelope && envelope.instances;
-        if (!instances || instances.length < 2) return;
-        var trend = [];
-        for (var i = 0; i < Math.min(12, instances.length); i++) {
-          var t = readNumProp(instances[i].properties, 'temperature');
-          if (t !== null) {
-            trend.push(Math.max(0, Math.min(255, Math.round(t) + 50)));
-          }
-        }
-        if (trend.length >= 2) {
-          var msg = {
-            'Trend': trend,
-            'TrendHour': new Date().getHours()
-          };
-          console.log('[Suunto] Official Weather plugin hourly trend: ' + trend.length + ' pts');
-          Pebble.sendAppMessage(msg, function() {}, function() {});
-        }
-      },
-      onError: function(err) {
-        console.log('[Suunto] Official Weather hourly error: ' + JSON.stringify(err));
-      }
-    });
+    subscribeWeatherHour();
 
     // If plugin yields no data within 4 s, fall back cleanly to Open-Meteo.
     s_pluginFallbackTimer = setTimeout(function() {
       s_pluginFallbackTimer = null;
       if (!s_pluginWeatherActive) {
         console.log('[Suunto] Official Weather plugin timeout; falling back to Open-Meteo.');
-        fetchWeatherOpenMeteo();
+        fetchWeatherOpenMeteo(false);
       }
     }, 4000);
     return true;
@@ -605,87 +728,136 @@ function subscribeOfficialWeather() {
   }
 }
 
+function refreshWeatherIfNeeded() {
+  if (s_pluginFallbackTimer) {
+    // Initial 4 s plugin handshake is still in progress.
+    return;
+  }
+  if (!s_pluginWeatherActive) {
+    fetchWeatherOpenMeteo(false);
+    return;
+  }
+  if (!isTrendStale()) {
+    return;
+  }
+  // Tier 1: unsubscribe and resubscribe official weather/hour with maxStalenessMs.
+  var beforeAt = s_lastTrendAt;
+  console.log('[Suunto] Trend stale (>45m); resubscribing weather/hour.');
+  if (s_trendResubTimer) {
+    clearTimeout(s_trendResubTimer);
+    s_trendResubTimer = null;
+  }
+  if (!subscribeWeatherHour()) {
+    fetchWeatherOpenMeteo(!isLocationStale());
+    return;
+  }
+  // Tier 2: if no fresh trend is delivered within 4.5 s, fall back to Open-Meteo
+  // (trend-only when plugin location is still fresh to avoid overwriting Temp/Hum/Wind).
+  s_trendResubTimer = setTimeout(function() {
+    s_trendResubTimer = null;
+    if (s_lastTrendAt === beforeAt) {
+      var trendOnly = s_pluginWeatherActive && !isLocationStale();
+      console.log('[Suunto] weather/hour resubscribe timeout; Open-Meteo fallback (trendOnly=' + trendOnly + ').');
+      fetchWeatherOpenMeteo(trendOnly);
+    }
+  }, RESUB_FALLBACK_MS);
+}
+
 // Fallback weather from Open-Meteo when the official Pebble Weather plugin
-// is unavailable on older phone apps or returns no data.
-function fetchWeatherOpenMeteo() {
+// is unavailable, returns no data, or its hourly trend becomes stale.
+function fetchWeatherOpenMeteo(trendOnly) {
   navigator.geolocation.getCurrentPosition(function(pos) {
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' +
       pos.coords.latitude.toFixed(3) + '&longitude=' +
       pos.coords.longitude.toFixed(3) +
-      '&current=temperature_2m,weather_code,relative_humidity_2m,' +
-      'apparent_temperature,wind_speed_10m,surface_pressure' +
-      '&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset' +
-      '&hourly=temperature_2m&forecast_days=2&timezone=auto';
+      (trendOnly
+        ? '&hourly=temperature_2m&forecast_days=2&timezone=auto'
+        : '&current=temperature_2m,weather_code,relative_humidity_2m,' +
+          'apparent_temperature,wind_speed_10m,surface_pressure' +
+          '&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset' +
+          '&hourly=temperature_2m&forecast_days=2&timezone=auto');
     var xhr = new XMLHttpRequest();
     xhr.timeout = 15000;
     xhr.onload = function() {
       if (xhr.status < 200 || xhr.status >= 300) return;
       try {
         var data = JSON.parse(this.responseText);
-        var msg = {
-          'Temp': Math.round(data.current.temperature_2m),
-          'WCode': data.current.weather_code,
-          'THigh': Math.round(data.daily.temperature_2m_max[0]),
-          'TLow': Math.round(data.daily.temperature_2m_min[0]),
-          'Feels': Math.round(data.current.apparent_temperature),
-          'Hum': Math.round(data.current.relative_humidity_2m),
-          'Wind': Math.round(data.current.wind_speed_10m)
-        };
-        if (typeof data.current.surface_pressure === 'number') {
-          msg.Press = Math.round(data.current.surface_pressure);
-        }
-        if (data.daily.sunrise && data.daily.sunrise[0]) {
-          var sr = parseIsoMinutes(data.daily.sunrise[0]);
-          if (sr >= 0) msg.Sunrise = sr;
-        }
-        if (data.daily.sunset && data.daily.sunset[0]) {
-          var ss = parseIsoMinutes(data.daily.sunset[0]);
-          if (ss >= 0) msg.Sunset = ss;
-        }
-        var times = data.hourly.time;
-        var temps = data.hourly.temperature_2m;
-        // Open-Meteo current.time is 15-min aligned (e.g. 2026-11-28T23:30),
-        // while hourly.time is on the hour (:00); match by hour prefix.
-        var curHourKey = (data.current.time || '').substring(0, 13) + ':00';
-        var idx = times.indexOf(curHourKey);
-        if (idx < 0) idx = times.indexOf(data.current.time);
-        if (idx < 0) idx = 0;
-        var trend = [];
-        for (var i = idx; i < Math.min(idx + 12, temps.length); i++) {
-          var v = Math.round(temps[i]) + 50;
-          trend.push(Math.max(0, Math.min(255, v)));
-        }
-        if (trend.length >= 2) {
-          msg.Trend = trend;
-          var hStart = parseInt((times[idx] || '').substring(11, 13), 10);
-          if (!isNaN(hStart) && hStart >= 0 && hStart <= 23) {
-            msg.TrendHour = hStart;
+        var msg = {};
+        if (!trendOnly && data.current && data.daily) {
+          msg.Temp = Math.round(data.current.temperature_2m);
+          msg.WCode = data.current.weather_code;
+          msg.THigh = Math.round(data.daily.temperature_2m_max[0]);
+          msg.TLow = Math.round(data.daily.temperature_2m_min[0]);
+          msg.Feels = Math.round(data.current.apparent_temperature);
+          msg.Hum = Math.round(data.current.relative_humidity_2m);
+          msg.Wind = Math.round(data.current.wind_speed_10m);
+          if (typeof data.current.surface_pressure === 'number') {
+            msg.Press = Math.round(data.current.surface_pressure);
+          }
+          if (data.daily.sunrise && data.daily.sunrise[0]) {
+            var sr = parseIsoMinutes(data.daily.sunrise[0]);
+            if (sr >= 0) msg.Sunrise = sr;
+          }
+          if (data.daily.sunset && data.daily.sunset[0]) {
+            var ss = parseIsoMinutes(data.daily.sunset[0]);
+            if (ss >= 0) msg.Sunset = ss;
           }
         }
-        Pebble.sendAppMessage(msg, function() {}, function() {});
+        var hasTrend = false;
+        if (data.hourly && data.hourly.time && data.hourly.temperature_2m) {
+          var times = data.hourly.time;
+          var temps = data.hourly.temperature_2m;
+          // Anchor to the phone's current local clock hour first so TrendHour
+          // matches the plugin channel's current-hour semantics without +/-1h jumps.
+          var nowHourKey = localHourIsoPrefix(new Date());
+          var idx = times.indexOf(nowHourKey);
+          if (idx < 0 && data.current && data.current.time) {
+            var curHourKey = data.current.time.substring(0, 13) + ':00';
+            idx = times.indexOf(curHourKey);
+            if (idx < 0) idx = times.indexOf(data.current.time);
+          }
+          if (idx < 0) idx = 0;
+          var trend = [];
+          for (var i = idx; i < Math.min(idx + 12, temps.length); i++) {
+            var v = Math.round(temps[i]) + 50;
+            trend.push(Math.max(0, Math.min(255, v)));
+          }
+          if (trend.length >= 2) {
+            msg.Trend = trend;
+            hasTrend = true;
+            var hStart = parseInt((times[idx] || '').substring(11, 13), 10);
+            if (!isNaN(hStart) && hStart >= 0 && hStart <= 23) {
+              msg.TrendHour = hStart;
+            }
+          }
+        }
+        if (trendOnly && !hasTrend) return;
+        sendWatchMessage(msg, function() {
+          if (hasTrend) {
+            s_lastTrendAt = Date.now();
+          }
+        });
       } catch (e) {}
     };
     xhr.open('GET', url);
     xhr.send();
-  }, function(err) {}, { timeout: 15000, maximumAge: 300000 });
+  }, function(err) {
+    console.log('[Suunto] Geolocation error: ' + JSON.stringify(err));
+  }, { timeout: 15000, maximumAge: 300000 });
 }
 
 Pebble.addEventListener('ready', function() {
   if (!subscribeOfficialWeather()) {
-    fetchWeatherOpenMeteo();
+    fetchWeatherOpenMeteo(false);
   }
 });
 
 Pebble.addEventListener('appmessage', function(e) {
   if (e.payload && e.payload.TempRequest) {
-    if (!s_pluginWeatherActive) {
-      fetchWeatherOpenMeteo();
-    }
+    refreshWeatherIfNeeded();
   }
 });
 
 setInterval(function() {
-  if (!s_pluginWeatherActive) {
-    fetchWeatherOpenMeteo();
-  }
+  refreshWeatherIfNeeded();
 }, 30 * 60 * 1000);

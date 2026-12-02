@@ -43,6 +43,7 @@
 #define PERSIST_SHOW_ALARM 30
 // Key 31 reserved (legacy PERSIST_TREND_FILL, merged into ColorAccents in 0.9.9).
 #define PERSIST_COLOR_ACCENTS 32
+#define PERSIST_TREND_TS 33
 
 enum { CELL_STEPS, CELL_HR, CELL_BATT, CELL_TEMP, CELL_DATE, CELL_NONE };
 enum { MID_TIME, MID_STEPS, MID_HR };
@@ -144,6 +145,8 @@ static int8_t s_trend[TREND_MAX];
 static int s_trend_n = 0;
 static int s_trend_hour = 0;
 static bool s_trend_hour_valid = false;
+static time_t s_trend_ts = 0;
+static bool s_trend_ts_valid = false;
 
 static GColor bg_color(void) {
   return s_style == 1 ? GColorFromRGB(178, 184, 160) : GColorBlack;
@@ -782,25 +785,46 @@ static void draw_page_weather(GContext *ctx) {
 #endif
 }
 
-static void draw_page_trend(GContext *ctx, struct tm *t) {
+static time_t current_hour_epoch(time_t now, const struct tm *t) {
+  return now - (time_t)(t->tm_min * 60 + t->tm_sec);
+}
+
+static void draw_page_trend(GContext *ctx, time_t now, struct tm *t) {
   if (s_trend_n < 2) {
     draw_bottom_waiting(ctx, "NO TREND", "12H FORECAST PENDING");
     return;
   }
-  int tmin = s_trend[0], tmax = s_trend[0];
-  int max_i = 0, min_i = 0;
-  for (int i = 1; i < s_trend_n; i++) {
-    if (s_trend[i] < tmin) { tmin = s_trend[i]; min_i = i; }
-    if (s_trend[i] > tmax) { tmax = s_trend[i]; max_i = i; }
+  int shift = 0;
+  if (s_trend_ts_valid) {
+    time_t now_hour = current_hour_epoch(now, t);
+    if (now_hour > s_trend_ts) {
+      int64_t diff_h = (int64_t)(now_hour - s_trend_ts) / 3600;
+      if (diff_h > s_trend_n) diff_h = s_trend_n;
+      shift = (int)diff_h;
+    }
   }
-  int delta = s_trend[s_trend_n - 1] - s_trend[0];
+  if (shift < 0) shift = 0;
+  int rem = s_trend_n - shift;
+  if (rem < 2) {
+    draw_bottom_waiting(ctx, "TREND STALE", "WAITING FOR UPDATE");
+    return;
+  }
+
+  const int8_t *tr = s_trend + shift;
+  int tmin = tr[0], tmax = tr[0];
+  int max_i = 0, min_i = 0;
+  for (int i = 1; i < rem; i++) {
+    if (tr[i] < tmin) { tmin = tr[i]; min_i = i; }
+    if (tr[i] > tmax) { tmax = tr[i]; max_i = i; }
+  }
+  int delta = tr[rem - 1] - tr[0];
 
   // Dedicated header row above the curve: plain text directly on canvas,
   // zero opaque box behind labels.
   GFont f14b = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
-  char left[16], right[28];
-  if (delta > 0) snprintf(left, sizeof(left), "12H +%d°", delta);
-  else snprintf(left, sizeof(left), "12H %d°", delta);
+  char left[24], right[28];
+  if (delta > 0) snprintf(left, sizeof(left), "%dH +%d°", rem, delta);
+  else snprintf(left, sizeof(left), "%dH %d°", rem, delta);
   snprintf(right, sizeof(right), "H %d°  L %d°", tmax, tmin);
 #ifdef PBL_ROUND
   graphics_draw_text(ctx, left, f14b, GRect(38, 175, 76, 16),
@@ -828,18 +852,18 @@ static void draw_page_trend(GContext *ctx, struct tm *t) {
   // before the curve and baseline so strokes and peak/trough nodes stay crisp.
   int range = tmax - tmin;
   int pts_x[TREND_MAX], pts_y[TREND_MAX];
-  for (int i = 0; i < s_trend_n; i++) {
-    pts_x[i] = x0 + (x1 - x0) * i / (s_trend_n - 1);
+  for (int i = 0; i < rem; i++) {
+    pts_x[i] = x0 + (x1 - x0) * i / (rem - 1);
     pts_y[i] = range == 0 ? (y_top + y_bot) / 2
-                          : y_bot - (s_trend[i] - tmin) * (y_bot - y_top) / range;
+                          : y_bot - (tr[i] - tmin) * (y_bot - y_top) / range;
   }
   if (s_color_accents) {
     graphics_context_set_fill_color(ctx, trend_fill_color());
-    for (int i = 0; i < s_trend_n - 1; i++) {
+    for (int i = 0; i < rem - 1; i++) {
       int xa = pts_x[i], ya = pts_y[i];
       int xb = pts_x[i + 1], yb = pts_y[i + 1];
       int dx = xb - xa;
-      int x_end = (i == s_trend_n - 2) ? xb : (xb - 1);
+      int x_end = (i == rem - 2) ? xb : (xb - 1);
       for (int x = xa; x <= x_end; x++) {
         int y = ya;
         if (dx > 0) {
@@ -856,7 +880,7 @@ static void draw_page_trend(GContext *ctx, struct tm *t) {
 
   // Clean solid 3 px polyline with subtle peak/trough nodes.
   graphics_context_set_stroke_width(ctx, 3);
-  for (int i = 0; i < s_trend_n - 1; i++) {
+  for (int i = 0; i < rem - 1; i++) {
     graphics_draw_line(ctx, GPoint(pts_x[i], pts_y[i]),
                        GPoint(pts_x[i + 1], pts_y[i + 1]));
   }
@@ -877,36 +901,58 @@ static void draw_page_trend(GContext *ctx, struct tm *t) {
     graphics_context_set_fill_color(ctx, fg_color());
   }
 
-  // Baseline + 4 clock-hour ticks + dedicated bottom axis.
+  // Baseline + adaptive clock-hour ticks + dedicated bottom axis
+  // (deduplicates ticks when remaining span_h < 3).
   graphics_draw_line(ctx, GPoint(base_x0, base_y), GPoint(base_x1, base_y));
-  for (int i = 0; i < 4; i++) {
-    graphics_draw_line(ctx, GPoint(tick_x[i], base_y), GPoint(tick_x[i], base_y + 2));
-  }
-  int h0 = s_trend_hour_valid ? s_trend_hour : t->tm_hour;
-  int span_h = s_trend_n - 1;
-  int hrs[4] = {
-    h0,
-    (h0 + (span_h + 1) / 3) % 24,
-    (h0 + (span_h * 2 + 1) / 3) % 24,
-    (h0 + span_h) % 24
-  };
-  GFont f14 = fonts_get_system_font(FONT_KEY_GOTHIC_14);
-  char hbuf[8];
-  const int hw[4] = {36, 40, 40, 36};
-  const GTextAlignment ha[4] = {
+  int h0 = s_trend_hour_valid ? ((s_trend_hour + shift) % 24) : t->tm_hour;
+  int span_h = rem - 1;
+  const GTextAlignment ha4[4] = {
     GTextAlignmentLeft, GTextAlignmentCenter,
     GTextAlignmentCenter, GTextAlignmentRight
   };
-  for (int i = 0; i < 4; i++) {
-    if (s_time_fmt == TFMT_12H) {
-      int h12 = hrs[i] % 12;
-      if (h12 == 0) h12 = 12;
-      snprintf(hbuf, sizeof(hbuf), "%d%c", h12, hrs[i] >= 12 ? 'p' : 'a');
-    } else {
-      snprintf(hbuf, sizeof(hbuf), "%02dh", hrs[i]);
+  int n_ticks;
+  int t_x[4], t_hx[4], t_off[4], t_hw[4];
+  GTextAlignment t_ha[4];
+  if (span_h >= 3) {
+    n_ticks = 4;
+    t_off[0] = 0;
+    t_off[1] = (span_h + 1) / 3;
+    t_off[2] = (span_h * 2 + 1) / 3;
+    t_off[3] = span_h;
+    const int hw4[4] = {36, 40, 40, 36};
+    for (int i = 0; i < 4; i++) {
+      t_x[i] = tick_x[i];
+      t_hx[i] = hx[i];
+      t_hw[i] = hw4[i];
+      t_ha[i] = ha4[i];
     }
-    graphics_draw_text(ctx, hbuf, f14, GRect(hx[i], hy, hw[i], 15),
-                       GTextOverflowModeFill, ha[i], NULL);
+  } else if (span_h == 2) {
+    n_ticks = 3;
+    int mid_x = (tick_x[0] + tick_x[3]) / 2;
+    t_x[0] = tick_x[0]; t_hx[0] = hx[0];      t_hw[0] = 36; t_ha[0] = GTextAlignmentLeft;   t_off[0] = 0;
+    t_x[1] = mid_x;     t_hx[1] = mid_x - 20; t_hw[1] = 40; t_ha[1] = GTextAlignmentCenter; t_off[1] = 1;
+    t_x[2] = tick_x[3]; t_hx[2] = hx[3];      t_hw[2] = 36; t_ha[2] = GTextAlignmentRight;  t_off[2] = 2;
+  } else {
+    n_ticks = 2;
+    t_x[0] = tick_x[0]; t_hx[0] = hx[0]; t_hw[0] = 36; t_ha[0] = GTextAlignmentLeft;  t_off[0] = 0;
+    t_x[1] = tick_x[3]; t_hx[1] = hx[3]; t_hw[1] = 36; t_ha[1] = GTextAlignmentRight; t_off[1] = 1;
+  }
+  for (int i = 0; i < n_ticks; i++) {
+    graphics_draw_line(ctx, GPoint(t_x[i], base_y), GPoint(t_x[i], base_y + 2));
+  }
+  GFont f14 = fonts_get_system_font(FONT_KEY_GOTHIC_14);
+  char hbuf[8];
+  for (int i = 0; i < n_ticks; i++) {
+    int hr = (h0 + t_off[i]) % 24;
+    if (s_time_fmt == TFMT_12H) {
+      int h12 = hr % 12;
+      if (h12 == 0) h12 = 12;
+      snprintf(hbuf, sizeof(hbuf), "%d%c", h12, hr >= 12 ? 'p' : 'a');
+    } else {
+      snprintf(hbuf, sizeof(hbuf), "%02dh", hr);
+    }
+    graphics_draw_text(ctx, hbuf, f14, GRect(t_hx[i], hy, t_hw[i], 15),
+                       GTextOverflowModeFill, t_ha[i], NULL);
   }
 }
 
@@ -1254,7 +1300,7 @@ static void canvas_update(Layer *layer, GContext *ctx) {
   } else if (s_page == PAGE_WEATHER) {
     draw_page_weather(ctx);
   } else if (s_page == PAGE_TREND) {
-    draw_page_trend(ctx, t);
+    draw_page_trend(ctx, now, t);
   } else {
     draw_page_fit(ctx, now);
   }
@@ -1537,6 +1583,7 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     s_wind_valid = true;
     persist_write_int(PERSIST_WIND, s_wind);
   }
+  bool got_trend = false;
   if ((tp = dict_find(iter, MESSAGE_KEY_Trend))) {
     if (tp->type == TUPLE_BYTE_ARRAY && tp->length > 0) {
       int n = tp->length > TREND_MAX ? TREND_MAX : tp->length;
@@ -1545,6 +1592,7 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
       }
       s_trend_n = n;
       persist_write_data(PERSIST_TREND, tp->value->data, n);
+      got_trend = true;
     }
   }
   if ((tp = dict_find(iter, MESSAGE_KEY_TrendHour))) {
@@ -1552,6 +1600,22 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     if (v >= 0 && v <= 23) {
       s_trend_hour = v; s_trend_hour_valid = true;
       persist_write_int(PERSIST_TREND_HOUR, v);
+    }
+  }
+  if (got_trend) {
+    time_t now = time(NULL);
+    struct tm *nt = localtime(&now);
+    if (nt) {
+      time_t base_ts = current_hour_epoch(now, nt);
+      if (s_trend_hour_valid) {
+        int diff_h = s_trend_hour - nt->tm_hour;
+        if (diff_h > 12) diff_h -= 24;
+        if (diff_h < -12) diff_h += 24;
+        base_ts += (time_t)diff_h * 3600;
+      }
+      s_trend_ts = base_ts;
+      s_trend_ts_valid = true;
+      persist_write_data(PERSIST_TREND_TS, &s_trend_ts, sizeof(s_trend_ts));
     }
   }
   layer_mark_dirty(s_canvas);
@@ -1643,6 +1707,13 @@ static void init(void) {
   if (persist_exists(PERSIST_TREND_HOUR)) {
     int h = persist_read_int(PERSIST_TREND_HOUR);
     if (h >= 0 && h <= 23) { s_trend_hour = h; s_trend_hour_valid = true; }
+  }
+  if (persist_exists(PERSIST_TREND_TS)) {
+    time_t ts = 0;
+    if (persist_read_data(PERSIST_TREND_TS, &ts, sizeof(ts)) == (int)sizeof(ts) && ts > 0) {
+      s_trend_ts = ts;
+      s_trend_ts_valid = true;
+    }
   }
   s_page = (s_bmode == BMODE_ROTATE) ? PAGE_DATE : s_bpage;
 
