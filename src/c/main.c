@@ -1,0 +1,1705 @@
+#include <pebble.h>
+#include <string.h>
+#include "digits.h"
+#include "weather_icons.h"
+
+// Suunto Style watchface - dot-matrix digits traced from a Suunto Core.
+// Three zones, all configurable in the Clay settings page (with sane
+// per-zone limits):
+//   top row: three small cells (steps / HR / battery / temp / date /
+//     none), all on one axis, Gothic 18 Bold values + pixel icons.
+//   middle: big dot digits - time (default), steps or HR.
+//   bottom: a band of three pages (DATE / WEATHER / TREND, current
+//     boxed). Mode setting: auto-rotate (8 s) or fixed page; a double
+//     tap cycles the page in both modes.
+// Style setting: 0 = black, 1 = pale LCD.
+
+#define PERSIST_STYLE 1
+#define PERSIST_TEMP 5
+#define PERSIST_WCODE 6
+#define PERSIST_TREND 7
+#define PERSIST_TOP1 8
+#define PERSIST_TOP2 9
+#define PERSIST_TOP3 10
+#define PERSIST_MID 11
+#define PERSIST_BMODE 12
+#define PERSIST_BPAGE 13
+#define PERSIST_THIGH 14
+#define PERSIST_TLOW 15
+#define PERSIST_FEELS 16
+#define PERSIST_HUM 17
+#define PERSIST_WIND 18
+#define PERSIST_BLINK 19
+#define PERSIST_ROTATE_SEC 20
+#define PERSIST_STEP_GOAL 21
+#define PERSIST_PRESS 22
+#define PERSIST_SUNRISE 23
+#define PERSIST_SUNSET 24
+#define PERSIST_TREND_HOUR 25
+#define PERSIST_DATE_FMT 26
+#define PERSIST_TIME_FMT 27
+#define PERSIST_TAP_MODE 28
+#define PERSIST_WX_ICON 29
+#define PERSIST_SHOW_ALARM 30
+#define PERSIST_TREND_FILL 31
+#define PERSIST_COLOR_ACCENTS 32
+
+enum { CELL_STEPS, CELL_HR, CELL_BATT, CELL_TEMP, CELL_DATE, CELL_NONE };
+enum { MID_TIME, MID_STEPS, MID_HR };
+enum { TFMT_24H, TFMT_12H };
+enum { BMODE_ROTATE, BMODE_FIXED, BMODE_AUTO_HOME };
+enum { TAP_OFF, TAP_SINGLE };
+enum { WX_STYLE_SOLID = 0, WX_STYLE_SWISS = 1, WX_STYLE_COUNT };
+enum { PAGE_DATE, PAGE_WEATHER, PAGE_TREND, PAGE_FIT, PAGE_COUNT };
+enum {
+  DFMT_WD_MD_DOT,   // Sun 11.29
+  DFMT_MD_DOT_WD,   // 11.29 Sun
+  DFMT_WD_DM_DOT,   // Sun 29.11
+  DFMT_DM_DOT_WD,   // 29.11 Sun
+  DFMT_WD_MD_DASH,  // Sun 11-29
+  DFMT_WD_MD_SLASH, // Sun 11/29
+  DFMT_COUNT
+};
+static const char *PAGE_LABELS[PAGE_COUNT] = {"DATE", "WEATHER", "TREND", "FIT"};
+#define DEFAULT_ROTATE_SEC 8
+#define DEFAULT_STEP_GOAL 10000
+#define TREND_MAX 12
+
+static const char *HEART_MAP[] = {
+  "..XXX.....XXX..",
+  ".XXXXX...XXXXX.",
+  "XXXXXXXXXXXXXXX",
+  "XXXXXXXXXXXXXXX",
+  "XXXXXXXXXXXXXXX",
+  ".XXXXXXXXXXXXX.",
+  "..XXXXXXXXXXX..",
+  "...XXXXXXXXX...",
+  "....XXXXXXX....",
+  ".....XXXXX.....",
+  "......XXX......",
+  ".......X.......",
+};
+#define HEART_ROWS 12
+#define HEART_W 15
+
+// Staggered double shoe-print steps icon (13x12, matching HEART_ROWS=12).
+static const char *FOOT_MAP[] = {
+  "..XXX........",
+  ".XXXXX.......",
+  ".XXXXX.......",
+  ".XXXXX...XXX.",
+  "..XXX...XXXXX",
+  "........XXXXX",
+  "..XXX...XXXXX",
+  "..XXX....XXX.",
+  "..XX.........",
+  "........XXX..",
+  "........XXX..",
+  ".........XX..",
+};
+#define FOOT_ROWS 12
+#define FOOT_W 13
+
+static Window *s_window;
+static Layer *s_canvas;
+static int s_style = 0;
+static int s_batt_pct = 100;
+#ifdef PBL_ROUND
+static int s_top[3] = {CELL_NONE, CELL_BATT, CELL_NONE};
+#else
+static int s_top[3] = {CELL_STEPS, CELL_HR, CELL_BATT};
+#endif
+static int s_mid = MID_TIME;
+static int s_bmode = BMODE_ROTATE;
+static int s_bpage = PAGE_DATE;
+static int s_rotate_sec = DEFAULT_ROTATE_SEC;
+static int s_step_goal = DEFAULT_STEP_GOAL;
+static int s_date_fmt = DFMT_WD_DM_DOT;
+static int s_time_fmt = TFMT_24H;
+static int s_wx_icon = WX_STYLE_SWISS;
+static int s_show_alarm = 0;
+static int s_trend_fill = 0;
+static int s_color_accents = 0;
+static int s_tap_mode = TAP_SINGLE;
+static bool s_tap_subscribed = false;
+static bool s_has_tap = false;
+static uint32_t s_last_tap_ms = 0;
+static int s_page = PAGE_DATE;
+static AppTimer *s_rot_timer = NULL;
+static int s_blink = 0;
+static bool s_colon_on = true;
+static AppTimer *s_blink_timer = NULL;
+static int s_temp = 0;
+static bool s_temp_valid = false;
+static int s_wcode = -1;
+static int s_thigh = 0, s_tlow = 0, s_feels = 0, s_hum = 0, s_wind = 0;
+static bool s_hl_valid = false;
+static bool s_hum_valid = false;
+static bool s_wind_valid = false;
+static bool s_health_subscribed = false;
+static int s_press = 0;
+static bool s_press_valid = false;
+static int s_sunrise = 0, s_sunset = 0;
+static bool s_sun_valid = false;
+static int8_t s_trend[TREND_MAX];
+static int s_trend_n = 0;
+static int s_trend_hour = 0;
+static bool s_trend_hour_valid = false;
+
+static GColor bg_color(void) {
+  return s_style == 1 ? GColorFromRGB(178, 184, 160) : GColorBlack;
+}
+static GColor fg_color(void) {
+  return s_style == 1 ? GColorFromRGB(35, 38, 32) : GColorWhite;
+}
+static GColor trend_fill_color(void) {
+  return GColorCobaltBlue;
+}
+
+static void draw_pixmap(GContext *ctx, const char **map, int rows,
+                        int x, int y, int pitch, int dot) {
+  for (int r = 0; r < rows; r++) {
+    for (int c = 0; map[r][c]; c++) {
+      if (map[r][c] == 'X') {
+        graphics_fill_rect(ctx, GRect(x + c * pitch, y + r * pitch, dot, dot),
+                           0, GCornerNone);
+      }
+    }
+  }
+}
+
+static int dot_string_cells(const char *str, int gap) {
+  int cells = 0;
+  for (const char *p = str; *p; p++) {
+    cells += dot_glyph_for(*p)->width;
+    if (*(p + 1)) cells += gap;
+  }
+  return cells;
+}
+
+// Draws a dot string; the `hide` character (e.g. ':' for a blinking
+// colon) still advances the pen but is not drawn, so layout is stable.
+static void draw_dot_string(GContext *ctx, const char *str, int x, int y,
+                            int pitch, int dot, int gap, char hide) {
+  for (const char *p = str; *p; p++) {
+    const DotGlyph *g = dot_glyph_for(*p);
+    if (*p != hide) {
+      for (int r = 0; r < GLYPH_ROWS; r++) {
+        uint16_t bits = g->rows[r];
+        for (int c = 0; c < g->width; c++) {
+          if (bits & (1 << (g->width - 1 - c))) {
+            graphics_fill_rect(ctx,
+              GRect(x + c * pitch, y + r * pitch, dot, dot), 0, GCornerNone);
+          }
+        }
+      }
+    }
+    x += (g->width + gap) * pitch;
+  }
+}
+
+static bool metric_available(HealthMetric metric, time_t start, time_t end) {
+  return (health_service_metric_accessible(metric, start, end) &
+          HealthServiceAccessibilityMaskAvailable) != 0;
+}
+
+static void steps_string(char *buf, size_t size, time_t now) {
+  time_t start = time_start_of_today();
+  if (metric_available(HealthMetricStepCount, start, now)) {
+    snprintf(buf, size, "%d", (int)health_service_sum(HealthMetricStepCount, start, now));
+  } else {
+    snprintf(buf, size, "--");
+  }
+}
+
+static int current_hr_bpm(time_t now) {
+  HealthServiceAccessibilityMask mask =
+      health_service_metric_aggregate_averaged_accessible(
+          HealthMetricHeartRateBPM, now, now,
+          HealthAggregationAvg, HealthServiceTimeScopeOnce);
+  if (mask & HealthServiceAccessibilityMaskAvailable) {
+    HealthValue hr = health_service_peek_current_value(HealthMetricHeartRateBPM);
+    if (hr > 0) return (int)hr;
+  }
+  return 0;
+}
+
+static void hr_string(char *buf, size_t size, time_t now) {
+  int hr = current_hr_bpm(now);
+  if (hr > 0) {
+    snprintf(buf, size, "%d", hr);
+  } else {
+    snprintf(buf, size, "--");
+  }
+}
+
+static int wx_code_to_icon(int code) {
+  if (code == 0) return WX_ICON_CLEAR;
+  if (code == 1 || code == 2) return WX_ICON_PARTLY;
+  if (code == 45 || code == 48) return WX_ICON_FOG;
+  if (code >= 51 && code <= 57) return WX_ICON_DRIZZLE;
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return WX_ICON_RAIN;
+  if ((code >= 71 && code <= 77) || code == 85 || code == 86) return WX_ICON_SNOW;
+  if (code >= 95) return WX_ICON_STORM;
+  return WX_ICON_CLOUD;
+}
+
+static void draw_wx_1bit_bmp(GContext *ctx, const uint8_t *bmp, int x0, int y0) {
+  for (int y = 0; y < WX_BMP_H; y++) {
+    const uint8_t *row = bmp + y * WX_BMP_STRIDE;
+    int x = 0;
+    while (x < WX_BMP_W) {
+      while (x < WX_BMP_W && !(row[x >> 3] & (0x80 >> (x & 7)))) x++;
+      int start = x;
+      while (x < WX_BMP_W && (row[x >> 3] & (0x80 >> (x & 7)))) x++;
+      if (x > start) {
+        graphics_fill_rect(ctx, GRect(x0 + start, y0 + y, x - start, 1), 0, GCornerNone);
+      }
+    }
+  }
+}
+
+static GColor wx_icon_color(int idx) {
+  if (!s_color_accents) return fg_color();
+  switch (idx) {
+    case WX_ICON_CLEAR:
+    case WX_ICON_PARTLY:
+      return s_style == 1 ? GColorWindsorTan : GColorChromeYellow;
+    case WX_ICON_DRIZZLE:
+    case WX_ICON_RAIN:
+      return GColorCobaltBlue;
+    case WX_ICON_STORM:
+      return s_style == 1 ? GColorDarkCandyAppleRed : GColorOrange;
+    case WX_ICON_SNOW:
+      return s_style == 1 ? GColorLiberty : GColorBabyBlueEyes;
+    default:
+      return fg_color();
+  }
+}
+
+static void draw_wx_icon(GContext *ctx, int code, int cx, int cy) {
+  int idx = wx_code_to_icon(code);
+  const uint8_t *bmp = (s_wx_icon == WX_STYLE_SOLID) ? WX_SET2_SOLID[idx] : WX_SET3_SWISS[idx];
+  graphics_context_set_fill_color(ctx, wx_icon_color(idx));
+  draw_wx_1bit_bmp(ctx, bmp, cx - WX_BMP_W / 2, cy - WX_BMP_H / 2);
+  graphics_context_set_fill_color(ctx, fg_color());
+}
+
+static int text_width(const char *str, GFont font) {
+  GSize sz = graphics_text_layout_get_content_size(
+      str, font, GRect(0, 0, 200, 40), GTextOverflowModeFill, GTextAlignmentLeft);
+  return sz.w;
+}
+
+// One top-row cell. align: 0 = left, 1 = center, 2 = right. Everything
+// sits on the same axis (values in Gothic 18 Bold).
+static void draw_top_cell_at(GContext *ctx, int kind, int align, int y_center,
+                             struct tm *t, time_t now) {
+  if (kind == CELL_NONE) return;
+  char text[12];
+  const char **icon = NULL;
+  int icon_rows = 0, icon_w = 0;
+  bool is_batt = false, degree = false, hr_alert = false;
+  switch (kind) {
+    case CELL_STEPS:
+      steps_string(text, sizeof(text), now);
+      icon = FOOT_MAP; icon_rows = FOOT_ROWS; icon_w = FOOT_W;
+      break;
+    case CELL_HR: {
+      int hr = current_hr_bpm(now);
+      if (hr > 0) snprintf(text, sizeof(text), "%d", hr);
+      else snprintf(text, sizeof(text), "--");
+      hr_alert = (s_color_accents && hr >= 100);
+      icon = HEART_MAP; icon_rows = HEART_ROWS; icon_w = HEART_W;
+      break;
+    }
+    case CELL_BATT:
+      snprintf(text, sizeof(text), "%d%%", s_batt_pct);
+      is_batt = true; icon_w = 22;
+      break;
+    case CELL_TEMP:
+      if (s_temp_valid) {
+        snprintf(text, sizeof(text), "%d", s_temp);
+        degree = true;
+      } else {
+        snprintf(text, sizeof(text), "--");
+      }
+      break;
+    case CELL_DATE:
+      snprintf(text, sizeof(text), "%d.%02d", t->tm_mon + 1, t->tm_mday);
+      break;
+    default:
+      return;
+  }
+  GFont f = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
+  int tw = text_width(text, f);
+  int extra = degree ? 8 : 0;
+  int group = (icon_w ? icon_w + 4 : 0) + tw + extra;
+  int x;
+#ifdef PBL_ROUND
+  const int x_left = 44, x_mid = 130, x_right = 216;
+#else
+  const int x_left = 2, x_mid = 100, x_right = 198;
+#endif
+  if (align == 0) x = x_left;
+  else if (align == 2) x = x_right - group;
+  else x = x_mid - group / 2;
+
+  if (icon) {
+    if (hr_alert) {
+      graphics_context_set_fill_color(
+          ctx, s_style == 1 ? GColorDarkCandyAppleRed : GColorSunsetOrange);
+    }
+    draw_pixmap(ctx, icon, icon_rows, x, y_center - icon_rows / 2, 1, 1);
+    if (hr_alert) {
+      graphics_context_set_fill_color(ctx, fg_color());
+    }
+    x += icon_w + 4;
+  }
+  graphics_draw_text(ctx, text, f, GRect(x, y_center - 11, tw + 2, 22),
+                     GTextOverflowModeFill, GTextAlignmentLeft, NULL);
+  x += tw;
+  if (degree) {
+    graphics_context_set_stroke_width(ctx, 2);
+    graphics_draw_circle(ctx, GPoint(x + 4, y_center - 5), 3);
+    graphics_context_set_stroke_width(ctx, 1);
+  }
+  if (is_batt) {
+    int bx = x + 4, by = y_center - 6;
+    graphics_draw_rect(ctx, GRect(bx, by, 17, 12));
+    graphics_fill_rect(ctx, GRect(bx + 18, by + 3, 3, 6), 0, GCornerNone);
+    int fill_w = (13 * s_batt_pct) / 100;
+    if (fill_w > 0) {
+      if (s_color_accents && s_batt_pct <= 30) {
+        GColor bc = (s_batt_pct <= 20)
+            ? (s_style == 1 ? GColorDarkCandyAppleRed : GColorSunsetOrange)
+            : (s_style == 1 ? GColorWindsorTan : GColorChromeYellow);
+        graphics_context_set_fill_color(ctx, bc);
+        graphics_fill_rect(ctx, GRect(bx + 2, by + 2, fill_w, 8), 0, GCornerNone);
+        graphics_context_set_fill_color(ctx, fg_color());
+      } else {
+        graphics_fill_rect(ctx, GRect(bx + 2, by + 2, fill_w, 8), 0, GCornerNone);
+      }
+    }
+  }
+}
+
+// Minimal solid progress groove: muted solid track + flush solid fill,
+// no outer border and no inner gap.
+static void draw_solid_bar(GContext *ctx, int x, int y, int w, int h, int pct) {
+  if (pct < 0) pct = 0;
+  if (pct > 100) pct = 100;
+  graphics_context_set_fill_color(ctx, GColorDarkGray);
+  graphics_fill_rect(ctx, GRect(x, y, w, h), 2, GCornersAll);
+  GColor fill = fg_color();
+  if (s_color_accents) {
+    if (pct >= 100) {
+      fill = s_style == 1 ? GColorDarkGreen : GColorJaegerGreen;
+    } else {
+      fill = GColorCobaltBlue;
+    }
+  }
+  graphics_context_set_fill_color(ctx, fill);
+  int fill_w = (w * pct) / 100;
+  if (fill_w > 0) {
+    graphics_fill_rect(ctx, GRect(x, y, fill_w, h), 2, GCornersAll);
+  }
+  graphics_context_set_fill_color(ctx, fg_color());
+}
+
+static void draw_4col_cell(GContext *ctx, int col, int y_label, int y_val,
+                           const char *label, const char *value) {
+#ifdef PBL_ROUND
+  static const int xs[4] = {50, 90, 130, 170};
+  static const int ws[4] = {40, 40, 40, 40};
+  GFont lab_f = fonts_get_system_font(FONT_KEY_GOTHIC_14);
+  GFont val_f = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+  graphics_draw_text(ctx, label, lab_f, GRect(xs[col], y_label, ws[col], 15),
+                     GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+  graphics_draw_text(ctx, value, val_f, GRect(xs[col], y_val, ws[col], 16),
+                     GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+#else
+  static const int xs[4] = {2, 51, 100, 149};
+  static const int ws[4] = {49, 49, 49, 49};
+  GFont lab_f = fonts_get_system_font(FONT_KEY_GOTHIC_14);
+  GFont val_f = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+  graphics_draw_text(ctx, label, lab_f, GRect(xs[col], y_label, ws[col], 15),
+                     GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+  graphics_draw_text(ctx, value, val_f, GRect(xs[col], y_val, ws[col], 18),
+                     GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+#endif
+}
+
+static void draw_bottom_waiting(GContext *ctx, const char *title, const char *sub) {
+  bool bt = connection_service_peek_pebble_app_connection();
+  GColor bt_col = (!bt && s_color_accents)
+      ? (s_style == 1 ? GColorDarkCandyAppleRed : GColorSunsetOrange)
+      : fg_color();
+#ifdef PBL_ROUND
+  graphics_draw_text(ctx, title,
+                     fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
+                     GRect(34, 179, 192, 24), GTextOverflowModeFill,
+                     GTextAlignmentCenter, NULL);
+  graphics_draw_text(ctx, sub,
+                     fonts_get_system_font(FONT_KEY_GOTHIC_14),
+                     GRect(34, 203, 192, 18), GTextOverflowModeFill,
+                     GTextAlignmentCenter, NULL);
+  graphics_draw_line(ctx, GPoint(58, 222), GPoint(202, 222));
+  graphics_context_set_text_color(ctx, bt_col);
+  graphics_draw_text(ctx, bt ? "BT CONNECTED" : "BT DISCONNECTED",
+                     fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
+                     GRect(34, 225, 192, 18), GTextOverflowModeFill,
+                     GTextAlignmentCenter, NULL);
+  graphics_context_set_text_color(ctx, fg_color());
+#else
+  graphics_draw_text(ctx, title,
+                     fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
+                     GRect(4, 158, 192, 24), GTextOverflowModeFill,
+                     GTextAlignmentCenter, NULL);
+  graphics_draw_text(ctx, sub,
+                     fonts_get_system_font(FONT_KEY_GOTHIC_14),
+                     GRect(4, 184, 192, 18), GTextOverflowModeFill,
+                     GTextAlignmentCenter, NULL);
+  graphics_draw_line(ctx, GPoint(28, 204), GPoint(172, 204));
+  graphics_context_set_text_color(ctx, bt_col);
+  graphics_draw_text(ctx, bt ? "BT CONNECTED" : "BT DISCONNECTED",
+                     fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
+                     GRect(4, 208, 192, 18), GTextOverflowModeFill,
+                     GTextAlignmentCenter, NULL);
+  graphics_context_set_text_color(ctx, fg_color());
+#endif
+}
+
+// Dot-matrix DATE glyphs on a pitch-5 (4x4 dot + 1 px gap) grid:
+// 7 rows = 34 px tall, every stroke is 1 dot wide (e.g. '1' body = 1 dot),
+// matching the authentic Suunto Core lower dot-matrix readout.
+#define D_PITCH 5
+#define D_DOT 4
+
+static int suunto_glyph_cols(char ch) {
+  switch (ch) {
+    case 'M': case 'W': return 5;
+    case 'S': case 'T': case 'F': return 3;
+    case 'a': case 'd': case 'e': case 'h': case 'n': case 'o': case 'u': return 3;
+    case 'r': case 't': return 3;
+    case 'i': return 1;
+    case '0': case '2': case '3': case '4': case '5':
+    case '6': case '7': case '8': case '9': return 3;
+    case '1': return 2;
+    case '.': return 1;
+    case '-': return 2;
+    case '/': return 3;
+    default: return 3;
+  }
+}
+
+static void fill_grid_dots(GContext *ctx, int x, int y, int c0, int r0, int cols, int rows) {
+  for (int r = r0; r < r0 + rows; r++) {
+    for (int c = c0; c < c0 + cols; c++) {
+      graphics_fill_rect(ctx, GRect(x + c * D_PITCH, y + r * D_PITCH, D_DOT, D_DOT),
+                         0, GCornerNone);
+    }
+  }
+}
+
+static void draw_suunto_glyph(GContext *ctx, char ch, int x, int y) {
+  switch (ch) {
+    // Uppercase weekday initials (rows 0..6 = 34 px tall, 1-dot strokes)
+    case 'S':
+      fill_grid_dots(ctx, x, y, 0, 0, 3, 1);
+      fill_grid_dots(ctx, x, y, 0, 1, 1, 2);
+      fill_grid_dots(ctx, x, y, 0, 3, 3, 1);
+      fill_grid_dots(ctx, x, y, 2, 4, 1, 2);
+      fill_grid_dots(ctx, x, y, 0, 6, 3, 1);
+      break;
+    case 'M':
+      fill_grid_dots(ctx, x, y, 0, 0, 1, 7);
+      fill_grid_dots(ctx, x, y, 4, 0, 1, 7);
+      fill_grid_dots(ctx, x, y, 1, 1, 1, 1);
+      fill_grid_dots(ctx, x, y, 3, 1, 1, 1);
+      fill_grid_dots(ctx, x, y, 2, 2, 1, 2);
+      break;
+    case 'T':
+      fill_grid_dots(ctx, x, y, 0, 0, 3, 1);
+      fill_grid_dots(ctx, x, y, 1, 1, 1, 6);
+      break;
+    case 'W':
+      fill_grid_dots(ctx, x, y, 0, 0, 1, 7);
+      fill_grid_dots(ctx, x, y, 4, 0, 1, 7);
+      fill_grid_dots(ctx, x, y, 1, 5, 1, 1);
+      fill_grid_dots(ctx, x, y, 3, 5, 1, 1);
+      fill_grid_dots(ctx, x, y, 2, 3, 1, 2);
+      break;
+    case 'F':
+      fill_grid_dots(ctx, x, y, 0, 0, 1, 7);
+      fill_grid_dots(ctx, x, y, 1, 0, 2, 1);
+      fill_grid_dots(ctx, x, y, 1, 3, 2, 1);
+      break;
+    // Lowercase weekday letters (x-height rows 2..6, 1-dot strokes)
+    case 'a':
+      fill_grid_dots(ctx, x, y, 0, 2, 3, 1);
+      fill_grid_dots(ctx, x, y, 2, 3, 1, 4);
+      fill_grid_dots(ctx, x, y, 0, 4, 2, 1);
+      fill_grid_dots(ctx, x, y, 0, 5, 1, 1);
+      fill_grid_dots(ctx, x, y, 0, 6, 3, 1);
+      break;
+    case 'd':
+      fill_grid_dots(ctx, x, y, 2, 0, 1, 7);
+      fill_grid_dots(ctx, x, y, 0, 2, 2, 1);
+      fill_grid_dots(ctx, x, y, 0, 3, 1, 3);
+      fill_grid_dots(ctx, x, y, 0, 6, 2, 1);
+      break;
+    case 'e':
+      fill_grid_dots(ctx, x, y, 0, 2, 3, 1);
+      fill_grid_dots(ctx, x, y, 0, 3, 1, 3);
+      fill_grid_dots(ctx, x, y, 2, 3, 1, 1);
+      fill_grid_dots(ctx, x, y, 1, 4, 2, 1);
+      fill_grid_dots(ctx, x, y, 0, 6, 3, 1);
+      break;
+    case 'h':
+      fill_grid_dots(ctx, x, y, 0, 0, 1, 7);
+      fill_grid_dots(ctx, x, y, 1, 2, 2, 1);
+      fill_grid_dots(ctx, x, y, 2, 3, 1, 4);
+      break;
+    case 'i':
+      fill_grid_dots(ctx, x, y, 0, 0, 1, 1);
+      fill_grid_dots(ctx, x, y, 0, 2, 1, 5);
+      break;
+    case 'n':
+      fill_grid_dots(ctx, x, y, 0, 2, 1, 5);
+      fill_grid_dots(ctx, x, y, 1, 2, 2, 1);
+      fill_grid_dots(ctx, x, y, 2, 3, 1, 4);
+      break;
+    case 'o':
+      fill_grid_dots(ctx, x, y, 0, 2, 3, 1);
+      fill_grid_dots(ctx, x, y, 0, 6, 3, 1);
+      fill_grid_dots(ctx, x, y, 0, 3, 1, 3);
+      fill_grid_dots(ctx, x, y, 2, 3, 1, 3);
+      break;
+    case 'r':
+      fill_grid_dots(ctx, x, y, 0, 2, 1, 5);
+      fill_grid_dots(ctx, x, y, 1, 2, 2, 1);
+      break;
+    case 't':
+      fill_grid_dots(ctx, x, y, 1, 1, 1, 6);
+      fill_grid_dots(ctx, x, y, 0, 2, 3, 1);
+      fill_grid_dots(ctx, x, y, 2, 6, 1, 1);
+      break;
+    case 'u':
+      fill_grid_dots(ctx, x, y, 0, 2, 1, 4);
+      fill_grid_dots(ctx, x, y, 2, 2, 1, 4);
+      fill_grid_dots(ctx, x, y, 0, 6, 3, 1);
+      break;
+    // Digits & separators (rows 0..6 = 34 px tall, 1-dot strokes)
+    case '0':
+      fill_grid_dots(ctx, x, y, 0, 0, 3, 1);
+      fill_grid_dots(ctx, x, y, 0, 6, 3, 1);
+      fill_grid_dots(ctx, x, y, 0, 1, 1, 5);
+      fill_grid_dots(ctx, x, y, 2, 1, 1, 5);
+      break;
+    case '1':
+      fill_grid_dots(ctx, x, y, 0, 0, 2, 1);
+      fill_grid_dots(ctx, x, y, 1, 1, 1, 6);
+      break;
+    case '2':
+      fill_grid_dots(ctx, x, y, 0, 0, 3, 1);
+      fill_grid_dots(ctx, x, y, 2, 1, 1, 2);
+      fill_grid_dots(ctx, x, y, 0, 3, 3, 1);
+      fill_grid_dots(ctx, x, y, 0, 4, 1, 2);
+      fill_grid_dots(ctx, x, y, 0, 6, 3, 1);
+      break;
+    case '3':
+      fill_grid_dots(ctx, x, y, 0, 0, 3, 1);
+      fill_grid_dots(ctx, x, y, 0, 3, 3, 1);
+      fill_grid_dots(ctx, x, y, 0, 6, 3, 1);
+      fill_grid_dots(ctx, x, y, 2, 1, 1, 5);
+      break;
+    case '4':
+      fill_grid_dots(ctx, x, y, 0, 0, 1, 3);
+      fill_grid_dots(ctx, x, y, 0, 3, 3, 1);
+      fill_grid_dots(ctx, x, y, 2, 0, 1, 7);
+      break;
+    case '5':
+      fill_grid_dots(ctx, x, y, 0, 0, 3, 1);
+      fill_grid_dots(ctx, x, y, 0, 1, 1, 2);
+      fill_grid_dots(ctx, x, y, 0, 3, 3, 1);
+      fill_grid_dots(ctx, x, y, 2, 4, 1, 2);
+      fill_grid_dots(ctx, x, y, 0, 6, 3, 1);
+      break;
+    case '6':
+      fill_grid_dots(ctx, x, y, 0, 0, 3, 1);
+      fill_grid_dots(ctx, x, y, 0, 1, 1, 5);
+      fill_grid_dots(ctx, x, y, 0, 3, 3, 1);
+      fill_grid_dots(ctx, x, y, 2, 4, 1, 2);
+      fill_grid_dots(ctx, x, y, 0, 6, 3, 1);
+      break;
+    case '7':
+      fill_grid_dots(ctx, x, y, 0, 0, 3, 1);
+      fill_grid_dots(ctx, x, y, 2, 1, 1, 6);
+      break;
+    case '8':
+      fill_grid_dots(ctx, x, y, 0, 0, 3, 1);
+      fill_grid_dots(ctx, x, y, 0, 3, 3, 1);
+      fill_grid_dots(ctx, x, y, 0, 6, 3, 1);
+      fill_grid_dots(ctx, x, y, 0, 1, 1, 5);
+      fill_grid_dots(ctx, x, y, 2, 1, 1, 5);
+      break;
+    case '9':
+      fill_grid_dots(ctx, x, y, 0, 0, 3, 1);
+      fill_grid_dots(ctx, x, y, 0, 1, 1, 2);
+      fill_grid_dots(ctx, x, y, 0, 3, 3, 1);
+      fill_grid_dots(ctx, x, y, 2, 1, 1, 5);
+      fill_grid_dots(ctx, x, y, 0, 6, 3, 1);
+      break;
+    case '.':
+      fill_grid_dots(ctx, x, y, 0, 6, 1, 1);
+      break;
+    case '-':
+      fill_grid_dots(ctx, x, y, 0, 3, 2, 1);
+      break;
+    case '/':
+      fill_grid_dots(ctx, x, y, 0, 5, 1, 2);
+      fill_grid_dots(ctx, x, y, 1, 2, 1, 3);
+      fill_grid_dots(ctx, x, y, 2, 0, 1, 2);
+      break;
+  }
+}
+
+static int suunto_str_w(const char *str, int gap_cols) {
+  int cols = 0;
+  for (const char *p = str; *p; p++) {
+    cols += suunto_glyph_cols(*p);
+    if (*(p + 1)) cols += gap_cols;
+  }
+  return cols * D_PITCH - 1;
+}
+
+static void draw_suunto_str(GContext *ctx, const char *str, int x, int y, int gap_cols) {
+  for (const char *p = str; *p; p++) {
+    draw_suunto_glyph(ctx, *p, x, y);
+    x += (suunto_glyph_cols(*p) + gap_cols) * D_PITCH;
+  }
+}
+
+static void draw_page_date(GContext *ctx, struct tm *t) {
+  // Suunto Core lower-panel date: Title-Case weekday (Sun..Sat) and numeric
+  // date in 1-dot-thick pitch-5 dot-matrix (~34 px tall).
+  static const char *WD[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  const char *wd = WD[t->tm_wday];
+  char date_str[16];
+  bool wd_first = true;
+  switch (s_date_fmt) {
+    case DFMT_MD_DOT_WD:
+      snprintf(date_str, sizeof(date_str), "%d.%02d", t->tm_mon + 1, t->tm_mday);
+      wd_first = false;
+      break;
+    case DFMT_WD_DM_DOT:
+      snprintf(date_str, sizeof(date_str), "%02d.%d.", t->tm_mday, t->tm_mon + 1);
+      break;
+    case DFMT_DM_DOT_WD:
+      snprintf(date_str, sizeof(date_str), "%02d.%d.", t->tm_mday, t->tm_mon + 1);
+      wd_first = false;
+      break;
+    case DFMT_WD_MD_DASH:
+      snprintf(date_str, sizeof(date_str), "%d-%02d", t->tm_mon + 1, t->tm_mday);
+      break;
+    case DFMT_WD_MD_SLASH:
+      snprintf(date_str, sizeof(date_str), "%d/%02d", t->tm_mon + 1, t->tm_mday);
+      break;
+    default:
+      snprintf(date_str, sizeof(date_str), "%d.%02d", t->tm_mon + 1, t->tm_mday);
+      break;
+  }
+
+  const int ch_gap = 1;   // 1 grid col = 5 px
+  const int mid_gap = 15; // 3 grid cols
+  int wd_w = suunto_str_w(wd, ch_gap);
+  int date_w = suunto_str_w(date_str, ch_gap);
+  int total_w = wd_w + mid_gap + date_w;
+  int x = (PBL_DISPLAY_WIDTH - total_w) / 2;
+  if (x < 4) x = 4;
+
+#ifdef PBL_ROUND
+  const int y = 185;
+#else
+  // Vertically centered in y = 150..228 -> y = 172..206 (34 px tall).
+  const int y = 172;
+#endif
+  int wx = wd_first ? x : (x + date_w + mid_gap);
+  int dx = wd_first ? (x + wd_w + mid_gap) : x;
+  draw_suunto_str(ctx, wd, wx, y, ch_gap);
+  draw_suunto_str(ctx, date_str, dx, y, ch_gap);
+}
+
+static void draw_page_weather(GContext *ctx) {
+  if (!s_temp_valid) {
+    draw_bottom_waiting(ctx, "NO WEATHER", "WAITING FOR PHONE");
+    return;
+  }
+  char temp_str[12], hl[16], left[16], right[16];
+  snprintf(temp_str, sizeof(temp_str), "%d°", s_temp);
+  if (s_hl_valid) {
+    snprintf(hl, sizeof(hl), "%d°/%d°", s_tlow, s_thigh);
+  } else {
+    snprintf(hl, sizeof(hl), "--/--");
+  }
+  if (s_hum_valid) {
+    snprintf(left, sizeof(left), "HUM %d%%", s_hum);
+  } else {
+    snprintf(left, sizeof(left), "HUM --");
+  }
+  if (s_wind_valid) {
+    snprintf(right, sizeof(right), "WIND %d", s_wind);
+  } else {
+    snprintf(right, sizeof(right), "WIND --");
+  }
+  GFont f28b = fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD);
+  GFont f18b = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
+#ifdef PBL_ROUND
+  draw_wx_icon(ctx, s_wcode, 62, 192);
+  graphics_draw_text(ctx, temp_str, f28b, GRect(86, 175, 68, 34),
+                     GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+  graphics_draw_text(ctx, hl, f18b, GRect(152, 182, 74, 22),
+                     GTextOverflowModeFill, GTextAlignmentRight, NULL);
+  graphics_draw_line(ctx, GPoint(46, 212), GPoint(214, 212));
+  graphics_draw_line(ctx, GPoint(130, 217), GPoint(130, 232));
+  GFont f14b = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+  graphics_draw_text(ctx, left, f14b, GRect(52, 216, 76, 18),
+                     GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+  graphics_draw_text(ctx, right, f14b, GRect(132, 216, 76, 18),
+                     GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+#else
+  draw_wx_icon(ctx, s_wcode, 32, 173);
+  graphics_draw_text(ctx, temp_str, f28b, GRect(56, 154, 68, 34),
+                     GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+  graphics_draw_text(ctx, hl, f18b, GRect(122, 161, 74, 22),
+                     GTextOverflowModeFill, GTextAlignmentRight, NULL);
+  graphics_draw_line(ctx, GPoint(10, 195), GPoint(190, 195));
+  graphics_draw_line(ctx, GPoint(100, 202), GPoint(100, 220));
+  graphics_draw_text(ctx, left, f18b, GRect(4, 199, 94, 22),
+                     GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+  graphics_draw_text(ctx, right, f18b, GRect(102, 199, 94, 22),
+                     GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+#endif
+}
+
+static void draw_page_trend(GContext *ctx, struct tm *t) {
+  if (s_trend_n < 2) {
+    draw_bottom_waiting(ctx, "NO TREND", "12H FORECAST PENDING");
+    return;
+  }
+  int tmin = s_trend[0], tmax = s_trend[0];
+  int max_i = 0, min_i = 0;
+  for (int i = 1; i < s_trend_n; i++) {
+    if (s_trend[i] < tmin) { tmin = s_trend[i]; min_i = i; }
+    if (s_trend[i] > tmax) { tmax = s_trend[i]; max_i = i; }
+  }
+  int delta = s_trend[s_trend_n - 1] - s_trend[0];
+
+  // Dedicated header row above the curve: plain text directly on canvas,
+  // zero opaque box behind labels.
+  GFont f14b = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+  char left[16], right[28];
+  if (delta > 0) snprintf(left, sizeof(left), "12H +%d°", delta);
+  else snprintf(left, sizeof(left), "12H %d°", delta);
+  snprintf(right, sizeof(right), "H %d°  L %d°", tmax, tmin);
+#ifdef PBL_ROUND
+  graphics_draw_text(ctx, left, f14b, GRect(38, 175, 76, 16),
+                     GTextOverflowModeFill, GTextAlignmentLeft, NULL);
+  graphics_draw_text(ctx, right, f14b, GRect(114, 175, 108, 16),
+                     GTextOverflowModeFill, GTextAlignmentRight, NULL);
+  const int x0 = 44, x1 = 216, y_top = 195, y_bot = 216;
+  const int base_x0 = 48, base_x1 = 212, base_y = 220;
+  const int tick_x[4] = {62, 107, 153, 198};
+  const int hx[4] = {58, 87, 133, 166};
+  const int hy = 221;
+#else
+  graphics_draw_text(ctx, left, f14b, GRect(8, 153, 72, 16),
+                     GTextOverflowModeFill, GTextAlignmentLeft, NULL);
+  graphics_draw_text(ctx, right, f14b, GRect(80, 153, 112, 16),
+                     GTextOverflowModeFill, GTextAlignmentRight, NULL);
+  const int x0 = 8, x1 = 192, y_top = 175, y_bot = 205;
+  const int base_x0 = 8, base_x1 = 192, base_y = 211;
+  const int tick_x[4] = {8, 69, 131, 192};
+  const int hx[4] = {8, 49, 111, 156};
+  const int hy = 212;
+#endif
+
+  // Optional area fill under the trend polyline down to the baseline, drawn
+  // before the curve and baseline so strokes and peak/trough nodes stay crisp.
+  int range = tmax - tmin;
+  int pts_x[TREND_MAX], pts_y[TREND_MAX];
+  for (int i = 0; i < s_trend_n; i++) {
+    pts_x[i] = x0 + (x1 - x0) * i / (s_trend_n - 1);
+    pts_y[i] = range == 0 ? (y_top + y_bot) / 2
+                          : y_bot - (s_trend[i] - tmin) * (y_bot - y_top) / range;
+  }
+  if (s_trend_fill) {
+    graphics_context_set_fill_color(ctx, trend_fill_color());
+    for (int i = 0; i < s_trend_n - 1; i++) {
+      int xa = pts_x[i], ya = pts_y[i];
+      int xb = pts_x[i + 1], yb = pts_y[i + 1];
+      int dx = xb - xa;
+      int x_end = (i == s_trend_n - 2) ? xb : (xb - 1);
+      for (int x = xa; x <= x_end; x++) {
+        int y = ya;
+        if (dx > 0) {
+          int num = (yb - ya) * (x - xa);
+          y = ya + (num >= 0 ? (num + dx / 2) / dx : (num - dx / 2) / dx);
+        }
+        if (y < base_y) {
+          graphics_fill_rect(ctx, GRect(x, y, 1, base_y - y), 0, GCornerNone);
+        }
+      }
+    }
+    graphics_context_set_fill_color(ctx, fg_color());
+  }
+
+  // Clean solid 3 px polyline with subtle peak/trough nodes.
+  graphics_context_set_stroke_width(ctx, 3);
+  for (int i = 0; i < s_trend_n - 1; i++) {
+    graphics_draw_line(ctx, GPoint(pts_x[i], pts_y[i]),
+                       GPoint(pts_x[i + 1], pts_y[i + 1]));
+  }
+  graphics_context_set_stroke_width(ctx, 1);
+  if (s_color_accents) {
+    graphics_context_set_fill_color(
+        ctx, s_style == 1 ? GColorDarkCandyAppleRed : GColorOrange);
+  }
+  graphics_fill_circle(ctx, GPoint(pts_x[max_i], pts_y[max_i]), 3);
+  if (min_i != max_i) {
+    if (s_color_accents) {
+      GColor min_col = (s_style == 1)
+          ? (s_trend_fill ? fg_color() : GColorCobaltBlue)
+          : GColorVividCerulean;
+      graphics_context_set_fill_color(ctx, min_col);
+    }
+    graphics_fill_circle(ctx, GPoint(pts_x[min_i], pts_y[min_i]), 3);
+  }
+  if (s_color_accents) {
+    graphics_context_set_fill_color(ctx, fg_color());
+  }
+
+  // Baseline + 4 clock-hour ticks + dedicated bottom axis.
+  graphics_draw_line(ctx, GPoint(base_x0, base_y), GPoint(base_x1, base_y));
+  for (int i = 0; i < 4; i++) {
+    graphics_draw_line(ctx, GPoint(tick_x[i], base_y), GPoint(tick_x[i], base_y + 2));
+  }
+  int h0 = s_trend_hour_valid ? s_trend_hour : t->tm_hour;
+  int span_h = s_trend_n - 1;
+  int hrs[4] = {
+    h0,
+    (h0 + (span_h + 1) / 3) % 24,
+    (h0 + (span_h * 2 + 1) / 3) % 24,
+    (h0 + span_h) % 24
+  };
+  GFont f14 = fonts_get_system_font(FONT_KEY_GOTHIC_14);
+  char hbuf[8];
+  const int hw[4] = {36, 40, 40, 36};
+  const GTextAlignment ha[4] = {
+    GTextAlignmentLeft, GTextAlignmentCenter,
+    GTextAlignmentCenter, GTextAlignmentRight
+  };
+  for (int i = 0; i < 4; i++) {
+    if (s_time_fmt == TFMT_12H) {
+      int h12 = hrs[i] % 12;
+      if (h12 == 0) h12 = 12;
+      snprintf(hbuf, sizeof(hbuf), "%d%c", h12, hrs[i] >= 12 ? 'p' : 'a');
+    } else {
+      snprintf(hbuf, sizeof(hbuf), "%02dh", hrs[i]);
+    }
+    graphics_draw_text(ctx, hbuf, f14, GRect(hx[i], hy, hw[i], 15),
+                       GTextOverflowModeFill, ha[i], NULL);
+  }
+}
+
+static void format_alarm_time(char *buf, size_t size, time_t alarm_ts) {
+  struct tm *at = localtime(&alarm_ts);
+  if (!at) {
+    snprintf(buf, size, "--");
+    return;
+  }
+  if (s_time_fmt == TFMT_12H) {
+    int h12 = at->tm_hour % 12;
+    if (h12 == 0) h12 = 12;
+    snprintf(buf, size, "%d:%02d%s", h12, at->tm_min, at->tm_hour >= 12 ? "P" : "A");
+  } else {
+    snprintf(buf, size, "%02d:%02d", at->tm_hour, at->tm_min);
+  }
+}
+
+static void draw_page_fit(GContext *ctx, time_t now) {
+  time_t today = time_start_of_today();
+  bool has_steps = metric_available(HealthMetricStepCount, today, now);
+  int steps = has_steps ? (int)health_service_sum(HealthMetricStepCount, today, now) : 0;
+  int goal = s_step_goal > 0 ? s_step_goal : DEFAULT_STEP_GOAL;
+  int pct = has_steps ? (steps * 100) / goal : 0;
+  if (pct > 100) pct = 100;
+
+  char sbuf[16], gbuf[24];
+  if (has_steps) {
+    snprintf(sbuf, sizeof(sbuf), "%d", steps);
+    snprintf(gbuf, sizeof(gbuf), "%d%% / %dK", (steps * 100) / goal, goal / 1000);
+  } else {
+    snprintf(sbuf, sizeof(sbuf), "--");
+    snprintf(gbuf, sizeof(gbuf), "-- / %dK", goal / 1000);
+  }
+
+  bool has_alarm = false;
+  char alarm_line[24];
+  if (s_show_alarm) {
+    time_t alarm_ts = 0;
+    if (alarm_service_peek_next(&alarm_ts)) {
+      has_alarm = true;
+      char tbuf[12];
+      format_alarm_time(tbuf, sizeof(tbuf), alarm_ts);
+#ifdef PBL_ROUND
+      snprintf(alarm_line, sizeof(alarm_line), "ALM %s", tbuf);
+#else
+      snprintf(alarm_line, sizeof(alarm_line), "NEXT ALM  %s", tbuf);
+#endif
+    } else {
+#ifdef PBL_ROUND
+      snprintf(alarm_line, sizeof(alarm_line), "ALM --");
+#else
+      snprintf(alarm_line, sizeof(alarm_line), "NEXT ALM  --");
+#endif
+    }
+  }
+
+  int y_label, y_val;
+#ifdef PBL_ROUND
+  if (s_show_alarm) {
+    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 38, 177, 1, 1);
+    graphics_draw_text(ctx, sbuf, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
+                       GRect(57, 171, 74, 22), GTextOverflowModeFill,
+                       GTextAlignmentLeft, NULL);
+    graphics_draw_text(ctx, gbuf, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
+                       GRect(130, 174, 92, 16), GTextOverflowModeFill,
+                       GTextAlignmentRight, NULL);
+    draw_solid_bar(ctx, 42, 194, 176, 6, pct);
+    graphics_draw_line(ctx, GPoint(50, 203), GPoint(210, 203));
+    graphics_draw_line(ctx, GPoint(90, 206), GPoint(90, 229));
+    graphics_draw_line(ctx, GPoint(130, 206), GPoint(130, 229));
+    graphics_draw_line(ctx, GPoint(170, 206), GPoint(170, 229));
+    y_label = 204;
+    y_val = 216;
+    graphics_draw_line(ctx, GPoint(72, 232), GPoint(188, 232));
+    GFont af = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+    if (s_color_accents && has_alarm) {
+      int aw = text_width(alarm_line, af);
+      int dot_x = 130 - aw / 2 - 7;
+      graphics_context_set_fill_color(
+          ctx, s_style == 1 ? GColorWindsorTan : GColorChromeYellow);
+      graphics_fill_circle(ctx, GPoint(dot_x, 242), 3);
+      graphics_context_set_fill_color(ctx, fg_color());
+    }
+    graphics_draw_text(ctx, alarm_line, af,
+                       GRect(64, 233, 132, 16), GTextOverflowModeFill,
+                       GTextAlignmentCenter, NULL);
+  } else {
+    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 38, 178, 1, 1);
+    graphics_draw_text(ctx, sbuf, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
+                       GRect(57, 172, 74, 22), GTextOverflowModeFill,
+                       GTextAlignmentLeft, NULL);
+    graphics_draw_text(ctx, gbuf, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
+                       GRect(130, 175, 92, 16), GTextOverflowModeFill,
+                       GTextAlignmentRight, NULL);
+    draw_solid_bar(ctx, 42, 196, 176, 6, pct);
+    graphics_draw_line(ctx, GPoint(50, 206), GPoint(210, 206));
+    graphics_draw_line(ctx, GPoint(90, 210), GPoint(90, 234));
+    graphics_draw_line(ctx, GPoint(130, 210), GPoint(130, 234));
+    graphics_draw_line(ctx, GPoint(170, 210), GPoint(170, 234));
+    y_label = 207;
+    y_val = 220;
+  }
+#else
+  if (s_show_alarm) {
+    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 6, 155, 1, 1);
+    graphics_draw_text(ctx, sbuf, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
+                       GRect(25, 149, 74, 22), GTextOverflowModeFill,
+                       GTextAlignmentLeft, NULL);
+    graphics_draw_text(ctx, gbuf, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
+                       GRect(98, 152, 96, 16), GTextOverflowModeFill,
+                       GTextAlignmentRight, NULL);
+    draw_solid_bar(ctx, 6, 173, 188, 6, pct);
+    GFont af = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+    if (s_color_accents && has_alarm) {
+      int aw = text_width(alarm_line, af);
+      int dot_x = 100 - aw / 2 - 7;
+      graphics_context_set_fill_color(
+          ctx, s_style == 1 ? GColorWindsorTan : GColorChromeYellow);
+      graphics_fill_circle(ctx, GPoint(dot_x, 189), 3);
+      graphics_context_set_fill_color(ctx, fg_color());
+    }
+    graphics_draw_text(ctx, alarm_line, af,
+                       GRect(6, 180, 188, 16), GTextOverflowModeFill,
+                       GTextAlignmentCenter, NULL);
+    graphics_draw_line(ctx, GPoint(4, 197), GPoint(196, 197));
+    graphics_draw_line(ctx, GPoint(51, 200), GPoint(51, 225));
+    graphics_draw_line(ctx, GPoint(100, 200), GPoint(100, 225));
+    graphics_draw_line(ctx, GPoint(149, 200), GPoint(149, 225));
+    y_label = 197;
+    y_val = 210;
+  } else {
+    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 6, 158, 1, 1);
+    graphics_draw_text(ctx, sbuf, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
+                       GRect(25, 152, 74, 22), GTextOverflowModeFill,
+                       GTextAlignmentLeft, NULL);
+    graphics_draw_text(ctx, gbuf, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
+                       GRect(98, 155, 96, 16), GTextOverflowModeFill,
+                       GTextAlignmentRight, NULL);
+    draw_solid_bar(ctx, 6, 179, 188, 6, pct);
+    graphics_draw_line(ctx, GPoint(4, 193), GPoint(196, 193));
+    graphics_draw_line(ctx, GPoint(51, 197), GPoint(51, 224));
+    graphics_draw_line(ctx, GPoint(100, 197), GPoint(100, 224));
+    graphics_draw_line(ctx, GPoint(149, 197), GPoint(149, 224));
+    y_label = 194;
+    y_val = 208;
+  }
+#endif
+
+  char dist_str[16], kcal_str[16], sleep_str[16], hrv_str[16];
+  if (metric_available(HealthMetricWalkedDistanceMeters, today, now)) {
+    int meters = (int)health_service_sum(HealthMetricWalkedDistanceMeters, today, now);
+    if (meters >= 1000) {
+      snprintf(dist_str, sizeof(dist_str), "%d.%dk", meters / 1000, (meters % 1000) / 100);
+    } else {
+      snprintf(dist_str, sizeof(dist_str), "%dm", meters);
+    }
+  } else {
+    snprintf(dist_str, sizeof(dist_str), "--");
+  }
+
+  if (metric_available(HealthMetricActiveKCalories, today, now)) {
+    int kcal = (int)health_service_sum(HealthMetricActiveKCalories, today, now);
+    snprintf(kcal_str, sizeof(kcal_str), "%d", kcal);
+  } else {
+    snprintf(kcal_str, sizeof(kcal_str), "--");
+  }
+
+  time_t sleep_start = today - 12 * 3600;
+  time_t sleep_end = today + 12 * 3600;
+  if (sleep_end > now) sleep_end = now;
+  if (metric_available(HealthMetricSleepSeconds, sleep_start, sleep_end)) {
+    int sec = (int)health_service_sum(HealthMetricSleepSeconds, sleep_start, sleep_end);
+    if (sec >= 60) {
+      int mins = sec / 60;
+      snprintf(sleep_str, sizeof(sleep_str), "%dh%02d", mins / 60, mins % 60);
+    } else {
+      snprintf(sleep_str, sizeof(sleep_str), "--");
+    }
+  } else {
+    snprintf(sleep_str, sizeof(sleep_str), "--");
+  }
+
+  uint16_t hrv_ms = health_service_peek_hrv_ppi_ms();
+  if (hrv_ms > 0) {
+    snprintf(hrv_str, sizeof(hrv_str), "%dms", (int)hrv_ms);
+  } else {
+    snprintf(hrv_str, sizeof(hrv_str), "--");
+  }
+
+  draw_4col_cell(ctx, 0, y_label, y_val, "DIST", dist_str);
+  draw_4col_cell(ctx, 1, y_label, y_val, "KCAL", kcal_str);
+  draw_4col_cell(ctx, 2, y_label, y_val, "SLEEP", sleep_str);
+  draw_4col_cell(ctx, 3, y_label, y_val, "HRV", hrv_str);
+}
+
+// Suunto Core 12-hour AM/PM badge: 1-dot-thick dot-matrix (3x6 + 1 gap + 5x6 = 9x6)
+// rendered at pitch 4 (3x3 dots, 35x23 px), aligned to the bottom-right of the time.
+#define AMPM_PITCH 4
+#define AMPM_DOT 3
+#define AMPM_ROWS 6
+#define AMPM_W (9 * AMPM_PITCH - 1)
+#define AMPM_H (AMPM_ROWS * AMPM_PITCH - 1)
+
+static void draw_ampm_badge(GContext *ctx, bool is_pm, int x, int y) {
+  static const char *GLYPH_A[AMPM_ROWS] = {
+    "XXX",
+    "X.X",
+    "X.X",
+    "XXX",
+    "X.X",
+    "X.X",
+  };
+  static const char *GLYPH_P[AMPM_ROWS] = {
+    "XXX",
+    "X.X",
+    "X.X",
+    "XXX",
+    "X..",
+    "X..",
+  };
+  static const char *GLYPH_M[AMPM_ROWS] = {
+    "XXXXX",
+    "X.X.X",
+    "X.X.X",
+    "X.X.X",
+    "X...X",
+    "X...X",
+  };
+  draw_pixmap(ctx, is_pm ? GLYPH_P : GLYPH_A, AMPM_ROWS, x, y, AMPM_PITCH, AMPM_DOT);
+  draw_pixmap(ctx, GLYPH_M, AMPM_ROWS, x + 4 * AMPM_PITCH, y, AMPM_PITCH, AMPM_DOT);
+}
+
+static void canvas_update(Layer *layer, GContext *ctx) {
+  GRect bounds = layer_get_bounds(layer);
+  GColor fg = fg_color();
+  graphics_context_set_fill_color(ctx, bg_color());
+  graphics_fill_rect(ctx, bounds, 0, GCornerNone);
+  graphics_context_set_fill_color(ctx, fg);
+  graphics_context_set_text_color(ctx, fg);
+  graphics_context_set_stroke_color(ctx, fg);
+
+  time_t now = time(NULL);
+  struct tm *t = localtime(&now);
+
+  // --- top row: adaptive 1/2/3-slot layout on round, 3-cell row on rect ---
+#ifdef PBL_ROUND
+  {
+    int idx[3], active = 0;
+    for (int i = 0; i < 3; i++) {
+      if (s_top[i] != CELL_NONE) idx[active++] = i;
+    }
+    if (active == 1) {
+      draw_top_cell_at(ctx, s_top[idx[0]], 1, 34, t, now);
+    } else if (active == 2) {
+      draw_top_cell_at(ctx, s_top[idx[0]], 0, 48, t, now);
+      draw_top_cell_at(ctx, s_top[idx[1]], 2, 48, t, now);
+    } else if (active == 3) {
+      draw_top_cell_at(ctx, s_top[0], 0, 50, t, now);
+      draw_top_cell_at(ctx, s_top[1], 1, 50, t, now);
+      draw_top_cell_at(ctx, s_top[2], 2, 50, t, now);
+    }
+  }
+#else
+  draw_top_cell_at(ctx, s_top[0], 0, 14, t, now);
+  draw_top_cell_at(ctx, s_top[1], 1, 14, t, now);
+  draw_top_cell_at(ctx, s_top[2], 2, 14, t, now);
+#endif
+
+  // --- middle: big dot digits (time / steps / HR) ---
+  char mid_str[12];
+  bool show_ampm = false;
+  bool is_pm = false;
+  int h12 = 12;
+  if (s_mid == MID_STEPS) {
+    steps_string(mid_str, sizeof(mid_str), now);
+  } else if (s_mid == MID_HR) {
+    hr_string(mid_str, sizeof(mid_str), now);
+  } else if (s_time_fmt == TFMT_12H) {
+    is_pm = t->tm_hour >= 12;
+    h12 = t->tm_hour % 12;
+    if (h12 == 0) h12 = 12;
+    snprintf(mid_str, sizeof(mid_str), "%d:%02d", h12, t->tm_min);
+    show_ampm = true;
+  } else {
+    snprintf(mid_str, sizeof(mid_str), "%02d:%02d", t->tm_hour, t->tm_min);
+  }
+  {
+    int cells = dot_string_cells(mid_str, 1);
+    const int ampm_gap = 6;
+    int pitch;
+#ifdef PBL_ROUND
+    if (show_ampm) {
+      pitch = ((cells * 6 - 1 + ampm_gap + AMPM_W) <= 216) ? 6 : 5;
+    } else {
+      pitch = (cells * 6 <= 216) ? 6 : 5;
+    }
+    const int mid_y_top = 64, mid_y_h = 84;
+#else
+    if (show_ampm) {
+      pitch = (h12 < 10 && (cells * 6 - 1 + ampm_gap + AMPM_W) <= 192) ? 6 : 5;
+    } else {
+      pitch = (cells * 6 <= 192) ? 6 : 5;
+    }
+    const int mid_y_top = 36, mid_y_h = 88;
+#endif
+    int digits_w = cells * pitch - 1;
+    int total_w = show_ampm ? (digits_w + ampm_gap + AMPM_W) : digits_w;
+    int h = GLYPH_ROWS * pitch - 1;
+    int x0 = (bounds.size.w - total_w) / 2;
+    int y0 = mid_y_top + (mid_y_h - h) / 2;
+    char hide = (s_mid == MID_TIME && s_blink && !s_colon_on) ? ':' : 0;
+    draw_dot_string(ctx, mid_str, x0, y0, pitch, pitch - 1, 1, hide);
+    if (show_ampm) {
+      draw_ampm_badge(ctx, is_pm, x0 + digits_w + ampm_gap, y0 + h - AMPM_H);
+    }
+  }
+
+  // --- page band: original Suunto style (current page boxed, even 3 px padding) ---
+#ifdef PBL_ROUND
+  const int centers[PAGE_COUNT] = {54, 110, 170, 212};
+  const int band_y = 154;
+#else
+  const int centers[PAGE_COUNT] = {24, 80, 140, 182};
+  const int band_y = 131;
+#endif
+  GFont band_font = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+  for (int i = 0; i < PAGE_COUNT; i++) {
+    int lw = text_width(PAGE_LABELS[i], band_font);
+    int bx = centers[i] - lw / 2 - 4;
+    int bw = lw + 8;
+    graphics_draw_text(ctx, PAGE_LABELS[i], band_font,
+                       GRect(bx, band_y, bw, 18),
+                       GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+    if (i == s_page) {
+      graphics_context_set_stroke_width(ctx, 2);
+      graphics_draw_round_rect(ctx, GRect(bx, band_y, bw, 19), 3);
+      graphics_context_set_stroke_width(ctx, 1);
+    }
+  }
+
+  // --- bottom content deck ---
+  if (s_page == PAGE_DATE) {
+    draw_page_date(ctx, t);
+  } else if (s_page == PAGE_WEATHER) {
+    draw_page_weather(ctx);
+  } else if (s_page == PAGE_TREND) {
+    draw_page_trend(ctx, t);
+  } else {
+    draw_page_fit(ctx, now);
+  }
+}
+
+static uint32_t rotate_interval_ms(void) {
+  int sec = s_rotate_sec;
+  if (sec < 3) sec = 3;
+  if (sec > 300) sec = 300;
+  return (uint32_t)sec * 1000;
+}
+
+static void rotate_callback(void *context) {
+  s_page = (s_page + 1) % PAGE_COUNT;
+  layer_mark_dirty(s_canvas);
+  s_rot_timer = app_timer_register(rotate_interval_ms(), rotate_callback, NULL);
+}
+
+static void return_home_callback(void *context) {
+  s_rot_timer = NULL;
+  if (s_page != s_bpage) {
+    s_page = s_bpage;
+    layer_mark_dirty(s_canvas);
+  }
+}
+
+static void apply_bottom_settings(void) {
+  if (s_rot_timer) {
+    app_timer_cancel(s_rot_timer);
+    s_rot_timer = NULL;
+  }
+  if (s_bmode == BMODE_ROTATE) {
+    s_rot_timer = app_timer_register(rotate_interval_ms(), rotate_callback, NULL);
+  } else {
+    s_page = s_bpage;
+  }
+}
+
+static void advance_page(void) {
+  s_page = (s_page + 1) % PAGE_COUNT;
+  layer_mark_dirty(s_canvas);
+  if (s_rot_timer) {
+    app_timer_cancel(s_rot_timer);
+    s_rot_timer = NULL;
+  }
+  if (s_bmode == BMODE_ROTATE) {
+    s_rot_timer = app_timer_register(rotate_interval_ms(), rotate_callback, NULL);
+  } else if (s_bmode == BMODE_AUTO_HOME && s_page != s_bpage) {
+    s_rot_timer = app_timer_register(rotate_interval_ms(), return_home_callback, NULL);
+  }
+}
+
+static void blink_callback(void *context) {
+  s_colon_on = !s_colon_on;
+  layer_mark_dirty(s_canvas);
+  s_blink_timer = app_timer_register(1000, blink_callback, NULL);
+}
+
+static void apply_blink_settings(void) {
+  if (s_blink_timer) {
+    app_timer_cancel(s_blink_timer);
+    s_blink_timer = NULL;
+  }
+  s_colon_on = true;
+  if (s_blink) {
+    s_blink_timer = app_timer_register(1000, blink_callback, NULL);
+  }
+}
+
+static void tap_handler(AccelAxisType axis, int32_t direction) {
+  if (s_tap_mode == TAP_OFF) return;
+  uint16_t ms = 0;
+  time_t sec = time_ms(NULL, &ms);
+  uint32_t now_ms = (uint32_t)sec * 1000 + ms;
+  if (s_has_tap && (uint32_t)(now_ms - s_last_tap_ms) < 350) return;
+  s_last_tap_ms = now_ms;
+  s_has_tap = true;
+  advance_page();
+}
+
+static void apply_tap_settings(void) {
+  s_has_tap = false;
+  if (s_tap_mode == TAP_OFF) {
+    if (s_tap_subscribed) {
+      accel_tap_service_unsubscribe();
+      s_tap_subscribed = false;
+    }
+  } else if (!s_tap_subscribed) {
+    accel_tap_service_subscribe(tap_handler);
+    s_tap_subscribed = true;
+  }
+}
+
+static void request_weather(void) {
+  DictionaryIterator *iter;
+  if (app_message_outbox_begin(&iter) == APP_MSG_OK) {
+    dict_write_uint8(iter, MESSAGE_KEY_TempRequest, 1);
+    app_message_outbox_send();
+  }
+}
+
+static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
+  if (tick_time->tm_min % 30 == 0) {
+    request_weather();
+  }
+  layer_mark_dirty(s_canvas);
+}
+
+static void battery_handler(BatteryChargeState state) {
+  s_batt_pct = state.charge_percent;
+  layer_mark_dirty(s_canvas);
+}
+
+static void health_handler(HealthEventType event, void *context) {
+  if (event == HealthEventHRVUpdate || event == HealthEventHeartRateUpdate) {
+    if (s_canvas) layer_mark_dirty(s_canvas);
+  }
+}
+
+static int tuple_int(Tuple *tuple, int fallback) {
+  if (!tuple) return fallback;
+  if (tuple->type == TUPLE_INT) {
+    if (tuple->length == 1) return (int)tuple->value->int8;
+    if (tuple->length == 2) return (int)tuple->value->int16;
+    return (int)tuple->value->int32;
+  }
+  if (tuple->type == TUPLE_UINT) {
+    if (tuple->length == 1) return (int)tuple->value->uint8;
+    if (tuple->length == 2) return (int)tuple->value->uint16;
+    return (int)tuple->value->uint32;
+  }
+  if (tuple->type == TUPLE_CSTRING) return atoi(tuple->value->cstring);
+  return fallback;
+}
+
+static void inbox_received(DictionaryIterator *iter, void *context) {
+  Tuple *tp;
+  if ((tp = dict_find(iter, MESSAGE_KEY_Style))) {
+    int v = tuple_int(tp, s_style);
+    if (v == 0 || v == 1) { s_style = v; persist_write_int(PERSIST_STYLE, v); }
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_TimeFmt))) {
+    int v = tuple_int(tp, s_time_fmt);
+    if (v == TFMT_24H || v == TFMT_12H) {
+      s_time_fmt = v; persist_write_int(PERSIST_TIME_FMT, v);
+    }
+  }
+  const int top_keys[3] = {MESSAGE_KEY_Top1, MESSAGE_KEY_Top2, MESSAGE_KEY_Top3};
+  const int top_persist[3] = {PERSIST_TOP1, PERSIST_TOP2, PERSIST_TOP3};
+  for (int i = 0; i < 3; i++) {
+    if ((tp = dict_find(iter, top_keys[i]))) {
+      int v = tuple_int(tp, s_top[i]);
+      if (v >= 0 && v <= CELL_NONE) { s_top[i] = v; persist_write_int(top_persist[i], v); }
+    }
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_Mid))) {
+    int v = tuple_int(tp, s_mid);
+    if (v >= MID_TIME && v <= MID_HR) { s_mid = v; persist_write_int(PERSIST_MID, v); }
+  }
+  bool bottom_changed = false;
+  if ((tp = dict_find(iter, MESSAGE_KEY_Blink))) {
+    int v = tuple_int(tp, s_blink);
+    if (v == 0 || v == 1) {
+      s_blink = v;
+      persist_write_int(PERSIST_BLINK, v);
+      apply_blink_settings();
+    }
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_BottomMode))) {
+    int v = tuple_int(tp, s_bmode);
+    if (v >= BMODE_ROTATE && v <= BMODE_AUTO_HOME) {
+      s_bmode = v; persist_write_int(PERSIST_BMODE, v); bottom_changed = true;
+    }
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_TapMode))) {
+    int v = tuple_int(tp, s_tap_mode);
+    s_tap_mode = (v == TAP_OFF) ? TAP_OFF : TAP_SINGLE;
+    persist_write_int(PERSIST_TAP_MODE, s_tap_mode);
+    apply_tap_settings();
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_BottomPage))) {
+    int v = tuple_int(tp, s_bpage);
+    if (v >= 0 && v < PAGE_COUNT) {
+      s_bpage = v; persist_write_int(PERSIST_BPAGE, v); bottom_changed = true;
+    }
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_RotateSec))) {
+    int v = tuple_int(tp, s_rotate_sec);
+    if (v >= 3 && v <= 300) {
+      s_rotate_sec = v; persist_write_int(PERSIST_ROTATE_SEC, v); bottom_changed = true;
+    }
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_StepGoal))) {
+    int v = tuple_int(tp, s_step_goal);
+    if (v >= 1000 && v <= 50000) {
+      s_step_goal = v; persist_write_int(PERSIST_STEP_GOAL, v);
+    }
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_DateFmt))) {
+    int v = tuple_int(tp, s_date_fmt);
+    if (v >= 0 && v < DFMT_COUNT) {
+      s_date_fmt = v; persist_write_int(PERSIST_DATE_FMT, v);
+    }
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_WxIcon))) {
+    int v = tuple_int(tp, s_wx_icon);
+    s_wx_icon = (v == WX_STYLE_SOLID) ? WX_STYLE_SOLID : WX_STYLE_SWISS;
+    persist_write_int(PERSIST_WX_ICON, s_wx_icon);
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_ShowAlarm))) {
+    int v = tuple_int(tp, s_show_alarm);
+    s_show_alarm = (v != 0) ? 1 : 0;
+    persist_write_int(PERSIST_SHOW_ALARM, s_show_alarm);
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_TrendFill))) {
+    int v = tuple_int(tp, s_trend_fill);
+    s_trend_fill = (v != 0) ? 1 : 0;
+    persist_write_int(PERSIST_TREND_FILL, s_trend_fill);
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_ColorAccents))) {
+    int v = tuple_int(tp, s_color_accents);
+    s_color_accents = (v != 0) ? 1 : 0;
+    persist_write_int(PERSIST_COLOR_ACCENTS, s_color_accents);
+  }
+  if (bottom_changed) apply_bottom_settings();
+
+  if ((tp = dict_find(iter, MESSAGE_KEY_Temp))) {
+    s_temp = tuple_int(tp, s_temp);
+    s_temp_valid = true;
+    persist_write_int(PERSIST_TEMP, s_temp);
+    if (!dict_find(iter, MESSAGE_KEY_Hum)) {
+      s_hum_valid = false;
+      persist_delete(PERSIST_HUM);
+    }
+    if (!dict_find(iter, MESSAGE_KEY_Wind)) {
+      s_wind_valid = false;
+      persist_delete(PERSIST_WIND);
+    }
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_WCode))) {
+    s_wcode = tuple_int(tp, s_wcode);
+    persist_write_int(PERSIST_WCODE, s_wcode);
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_Press))) {
+    int v = tuple_int(tp, s_press);
+    if (v >= 800 && v <= 1200) {
+      s_press = v; s_press_valid = true; persist_write_int(PERSIST_PRESS, v);
+    }
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_Sunrise))) {
+    int v = tuple_int(tp, s_sunrise);
+    if (v >= 0 && v < 1440) {
+      s_sunrise = v; persist_write_int(PERSIST_SUNRISE, v);
+    }
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_Sunset))) {
+    int v = tuple_int(tp, s_sunset);
+    if (v >= 0 && v < 1440) {
+      s_sunset = v; persist_write_int(PERSIST_SUNSET, v);
+      if (s_sunset > s_sunrise) s_sun_valid = true;
+    }
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_THigh))) {
+    s_thigh = tuple_int(tp, s_thigh);
+    persist_write_int(PERSIST_THIGH, s_thigh);
+    if (persist_exists(PERSIST_TLOW)) s_hl_valid = true;
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_TLow))) {
+    s_tlow = tuple_int(tp, s_tlow);
+    persist_write_int(PERSIST_TLOW, s_tlow);
+    if (persist_exists(PERSIST_THIGH)) s_hl_valid = true;
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_Feels))) {
+    s_feels = tuple_int(tp, s_feels);
+    persist_write_int(PERSIST_FEELS, s_feels);
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_Hum))) {
+    s_hum = tuple_int(tp, s_hum);
+    s_hum_valid = true;
+    persist_write_int(PERSIST_HUM, s_hum);
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_Wind))) {
+    s_wind = tuple_int(tp, s_wind);
+    s_wind_valid = true;
+    persist_write_int(PERSIST_WIND, s_wind);
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_Trend))) {
+    if (tp->type == TUPLE_BYTE_ARRAY && tp->length > 0) {
+      int n = tp->length > TREND_MAX ? TREND_MAX : tp->length;
+      for (int i = 0; i < n; i++) {
+        s_trend[i] = (int8_t)(tp->value->data[i] - 50);
+      }
+      s_trend_n = n;
+      persist_write_data(PERSIST_TREND, tp->value->data, n);
+    }
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_TrendHour))) {
+    int v = tuple_int(tp, s_trend_hour);
+    if (v >= 0 && v <= 23) {
+      s_trend_hour = v; s_trend_hour_valid = true;
+      persist_write_int(PERSIST_TREND_HOUR, v);
+    }
+  }
+  layer_mark_dirty(s_canvas);
+}
+
+static void window_load(Window *window) {
+  Layer *root = window_get_root_layer(window);
+  s_canvas = layer_create(layer_get_bounds(root));
+  layer_set_update_proc(s_canvas, canvas_update);
+  layer_add_child(root, s_canvas);
+}
+
+static void window_unload(Window *window) {
+  layer_destroy(s_canvas);
+}
+
+static void load_persist_int(int key, int *dst, int min, int max, int dflt) {
+  if (persist_exists(key)) {
+    int v = persist_read_int(key);
+    if (v >= min && v <= max) *dst = v;
+  }
+}
+
+static void init(void) {
+  load_persist_int(PERSIST_STYLE, &s_style, 0, 1, 0);
+#ifdef PBL_ROUND
+  load_persist_int(PERSIST_TOP1, &s_top[0], 0, CELL_NONE, CELL_NONE);
+  load_persist_int(PERSIST_TOP2, &s_top[1], 0, CELL_NONE, CELL_BATT);
+  load_persist_int(PERSIST_TOP3, &s_top[2], 0, CELL_NONE, CELL_NONE);
+#else
+  load_persist_int(PERSIST_TOP1, &s_top[0], 0, CELL_NONE, CELL_STEPS);
+  load_persist_int(PERSIST_TOP2, &s_top[1], 0, CELL_NONE, CELL_HR);
+  load_persist_int(PERSIST_TOP3, &s_top[2], 0, CELL_NONE, CELL_BATT);
+#endif
+  load_persist_int(PERSIST_MID, &s_mid, MID_TIME, MID_HR, MID_TIME);
+  load_persist_int(PERSIST_BMODE, &s_bmode, BMODE_ROTATE, BMODE_AUTO_HOME, BMODE_ROTATE);
+  load_persist_int(PERSIST_TAP_MODE, &s_tap_mode, TAP_OFF, TAP_SINGLE, TAP_SINGLE);
+  load_persist_int(PERSIST_BPAGE, &s_bpage, 0, PAGE_COUNT - 1, PAGE_DATE);
+  load_persist_int(PERSIST_ROTATE_SEC, &s_rotate_sec, 3, 300, DEFAULT_ROTATE_SEC);
+  load_persist_int(PERSIST_STEP_GOAL, &s_step_goal, 1000, 50000, DEFAULT_STEP_GOAL);
+  load_persist_int(PERSIST_DATE_FMT, &s_date_fmt, 0, DFMT_COUNT - 1, DFMT_WD_DM_DOT);
+  load_persist_int(PERSIST_WX_ICON, &s_wx_icon, 0, WX_STYLE_COUNT - 1, WX_STYLE_SWISS);
+  load_persist_int(PERSIST_SHOW_ALARM, &s_show_alarm, 0, 1, 0);
+  load_persist_int(PERSIST_TREND_FILL, &s_trend_fill, 0, 1, 0);
+  load_persist_int(PERSIST_COLOR_ACCENTS, &s_color_accents, 0, 1, 0);
+  load_persist_int(PERSIST_TIME_FMT, &s_time_fmt, TFMT_24H, TFMT_12H, TFMT_24H);
+  load_persist_int(PERSIST_BLINK, &s_blink, 0, 1, 0);
+  if (persist_exists(PERSIST_TEMP)) {
+    s_temp = persist_read_int(PERSIST_TEMP);
+    s_temp_valid = true;
+  }
+  if (persist_exists(PERSIST_WCODE)) {
+    s_wcode = persist_read_int(PERSIST_WCODE);
+  }
+  if (persist_exists(PERSIST_PRESS)) {
+    int p = persist_read_int(PERSIST_PRESS);
+    if (p >= 800 && p <= 1200) { s_press = p; s_press_valid = true; }
+  }
+  if (persist_exists(PERSIST_SUNRISE) && persist_exists(PERSIST_SUNSET)) {
+    int sr = persist_read_int(PERSIST_SUNRISE);
+    int ss = persist_read_int(PERSIST_SUNSET);
+    if (sr >= 0 && sr < 1440 && ss > sr && ss < 1440) {
+      s_sunrise = sr; s_sunset = ss; s_sun_valid = true;
+    }
+  }
+  if (persist_exists(PERSIST_THIGH) && persist_exists(PERSIST_TLOW)) {
+    s_thigh = persist_read_int(PERSIST_THIGH);
+    s_tlow = persist_read_int(PERSIST_TLOW);
+    s_hl_valid = true;
+  }
+  if (persist_exists(PERSIST_FEELS)) {
+    s_feels = persist_read_int(PERSIST_FEELS);
+  }
+  if (persist_exists(PERSIST_HUM)) {
+    s_hum = persist_read_int(PERSIST_HUM);
+    s_hum_valid = true;
+  }
+  if (persist_exists(PERSIST_WIND)) {
+    s_wind = persist_read_int(PERSIST_WIND);
+    s_wind_valid = true;
+  }
+  if (persist_exists(PERSIST_TREND)) {
+    uint8_t raw[TREND_MAX];
+    int n = persist_read_data(PERSIST_TREND, raw, sizeof(raw));
+    if (n > 0) {
+      s_trend_n = n;
+      for (int i = 0; i < n; i++) s_trend[i] = (int8_t)(raw[i] - 50);
+    }
+  }
+  if (persist_exists(PERSIST_TREND_HOUR)) {
+    int h = persist_read_int(PERSIST_TREND_HOUR);
+    if (h >= 0 && h <= 23) { s_trend_hour = h; s_trend_hour_valid = true; }
+  }
+  s_page = (s_bmode == BMODE_ROTATE) ? PAGE_DATE : s_bpage;
+
+  s_window = window_create();
+  window_set_window_handlers(s_window, (WindowHandlers){
+    .load = window_load,
+    .unload = window_unload,
+  });
+  window_stack_push(s_window, true);
+
+  s_batt_pct = battery_state_service_peek().charge_percent;
+  battery_state_service_subscribe(battery_handler);
+  tick_timer_service_subscribe(MINUTE_UNIT, tick_handler);
+  if (health_service_events_subscribe(health_handler, NULL)) {
+    s_health_subscribed = true;
+    health_service_set_hrv_sample_period(60);
+  }
+  apply_tap_settings();
+  if (s_bmode == BMODE_ROTATE) {
+    s_rot_timer = app_timer_register(rotate_interval_ms(), rotate_callback, NULL);
+  }
+  if (s_blink) {
+    s_blink_timer = app_timer_register(1000, blink_callback, NULL);
+  }
+
+  app_message_register_inbox_received(inbox_received);
+  app_message_open(512, 128);
+  request_weather();
+}
+
+static void deinit(void) {
+  if (s_rot_timer) { app_timer_cancel(s_rot_timer); s_rot_timer = NULL; }
+  if (s_blink_timer) { app_timer_cancel(s_blink_timer); s_blink_timer = NULL; }
+  battery_state_service_unsubscribe();
+  tick_timer_service_unsubscribe();
+  if (s_tap_subscribed) {
+    accel_tap_service_unsubscribe();
+    s_tap_subscribed = false;
+  }
+  if (s_health_subscribed) {
+    health_service_set_hrv_sample_period(0);
+    health_service_events_unsubscribe();
+    s_health_subscribed = false;
+  }
+  window_destroy(s_window);
+}
+
+int main(void) {
+  init();
+  app_event_loop();
+  deinit();
+}
