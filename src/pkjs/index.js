@@ -11,7 +11,7 @@ var I18N = {
     },
     ColorAccents: {
       label: '彩色点缀',
-      description: '开启后为状态图标、进度条、趋势极值与告警添加克制仪器配色，默认纯黑白'
+      description: '开启后为趋势图填充、趋势极值、状态图标、进度条与告警添加克制仪器配色，默认纯黑白'
     },
     TimeFmt: {
       label: '时间制式',
@@ -73,9 +73,6 @@ var I18N = {
       label: '天气图标风格 (WEATHER 页)',
       options: ['实心剪影风', '极简几何线条风']
     },
-    TrendFill: {
-      label: '趋势图填充 (TREND 页)'
-    },
     ShowAlarm: {
       label: '显示下一个闹钟 (FIT 页)'
     }
@@ -90,7 +87,7 @@ var I18N = {
     },
     ColorAccents: {
       label: 'Color Accents',
-      description: 'Adds subtle instrument colors to icons, progress bar, trend markers, and alerts; monochrome by default.'
+      description: 'Adds subtle instrument colors to trend area fill, trend markers, icons, progress bar, and alerts; monochrome by default.'
     },
     TimeFmt: {
       label: 'Time Format',
@@ -152,9 +149,6 @@ var I18N = {
       label: 'Weather Icon Style',
       options: ['Solid Silhouette', 'Swiss Geometric']
     },
-    TrendFill: {
-      label: 'Trend Area Fill (TREND Page)'
-    },
     ShowAlarm: {
       label: 'Show Next Alarm (FIT Page)'
     }
@@ -201,7 +195,7 @@ var clayConfig = [
     messageKey: 'ColorAccents',
     defaultValue: false,
     label: '彩色点缀',
-    description: '开启后为状态图标、进度条、趋势极值与告警添加克制仪器配色，默认纯黑白'
+    description: '开启后为趋势图填充、趋势极值、状态图标、进度条与告警添加克制仪器配色，默认纯黑白'
   },
   {
     type: 'radiogroup',
@@ -322,12 +316,6 @@ var clayConfig = [
       { label: '实心剪影风', value: '0' },
       { label: '极简几何线条风', value: '1' }
     ]
-  },
-  {
-    type: 'toggle',
-    messageKey: 'TrendFill',
-    defaultValue: false,
-    label: '趋势图填充 (TREND 页)'
   },
   {
     type: 'select',
@@ -456,6 +444,7 @@ Pebble.addEventListener('webviewclosed', function(e) {
   if (!e || !e.response) { return; }
   var raw = clay.getSettings(e.response, false);
   delete raw.Lang;
+  delete raw.TrendFill;
   var dict = Clay.prepareSettingsForAppMessage(raw);
   Pebble.sendAppMessage(dict, function() {}, function() {});
 });

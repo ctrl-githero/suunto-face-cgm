@@ -41,7 +41,7 @@
 #define PERSIST_TAP_MODE 28
 #define PERSIST_WX_ICON 29
 #define PERSIST_SHOW_ALARM 30
-#define PERSIST_TREND_FILL 31
+// Key 31 reserved (legacy PERSIST_TREND_FILL, merged into ColorAccents in 0.9.9).
 #define PERSIST_COLOR_ACCENTS 32
 
 enum { CELL_STEPS, CELL_HR, CELL_BATT, CELL_TEMP, CELL_DATE, CELL_NONE };
@@ -118,7 +118,6 @@ static int s_date_fmt = DFMT_WD_DM_DOT;
 static int s_time_fmt = TFMT_24H;
 static int s_wx_icon = WX_STYLE_SWISS;
 static int s_show_alarm = 0;
-static int s_trend_fill = 0;
 static int s_color_accents = 0;
 static int s_tap_mode = TAP_SINGLE;
 static bool s_tap_subscribed = false;
@@ -834,7 +833,7 @@ static void draw_page_trend(GContext *ctx, struct tm *t) {
     pts_y[i] = range == 0 ? (y_top + y_bot) / 2
                           : y_bot - (s_trend[i] - tmin) * (y_bot - y_top) / range;
   }
-  if (s_trend_fill) {
+  if (s_color_accents) {
     graphics_context_set_fill_color(ctx, trend_fill_color());
     for (int i = 0; i < s_trend_n - 1; i++) {
       int xa = pts_x[i], ya = pts_y[i];
@@ -869,9 +868,7 @@ static void draw_page_trend(GContext *ctx, struct tm *t) {
   graphics_fill_circle(ctx, GPoint(pts_x[max_i], pts_y[max_i]), 3);
   if (min_i != max_i) {
     if (s_color_accents) {
-      GColor min_col = (s_style == 1)
-          ? (s_trend_fill ? fg_color() : GColorCobaltBlue)
-          : GColorVividCerulean;
+      GColor min_col = (s_style == 1) ? fg_color() : GColorVividCerulean;
       graphics_context_set_fill_color(ctx, min_col);
     }
     graphics_fill_circle(ctx, GPoint(pts_x[min_i], pts_y[min_i]), 3);
@@ -1472,11 +1469,7 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     s_show_alarm = (v != 0) ? 1 : 0;
     persist_write_int(PERSIST_SHOW_ALARM, s_show_alarm);
   }
-  if ((tp = dict_find(iter, MESSAGE_KEY_TrendFill))) {
-    int v = tuple_int(tp, s_trend_fill);
-    s_trend_fill = (v != 0) ? 1 : 0;
-    persist_write_int(PERSIST_TREND_FILL, s_trend_fill);
-  }
+  // Legacy MESSAGE_KEY_TrendFill is intentionally ignored (merged into ColorAccents).
   if ((tp = dict_find(iter, MESSAGE_KEY_ColorAccents))) {
     int v = tuple_int(tp, s_color_accents);
     s_color_accents = (v != 0) ? 1 : 0;
@@ -1602,7 +1595,6 @@ static void init(void) {
   load_persist_int(PERSIST_DATE_FMT, &s_date_fmt, 0, DFMT_COUNT - 1, DFMT_WD_DM_DOT);
   load_persist_int(PERSIST_WX_ICON, &s_wx_icon, 0, WX_STYLE_COUNT - 1, WX_STYLE_SWISS);
   load_persist_int(PERSIST_SHOW_ALARM, &s_show_alarm, 0, 1, 0);
-  load_persist_int(PERSIST_TREND_FILL, &s_trend_fill, 0, 1, 0);
   load_persist_int(PERSIST_COLOR_ACCENTS, &s_color_accents, 0, 1, 0);
   load_persist_int(PERSIST_TIME_FMT, &s_time_fmt, TFMT_24H, TFMT_12H, TFMT_24H);
   load_persist_int(PERSIST_BLINK, &s_blink, 0, 1, 0);
