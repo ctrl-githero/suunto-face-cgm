@@ -55,8 +55,9 @@ enum { WX_STYLE_SOLID = 0, WX_STYLE_SWISS = 1, WX_STYLE_COUNT };
 enum { PAGE_DATE, PAGE_WEATHER, PAGE_TREND, PAGE_FIT, PAGE_COUNT };
 enum {
   INTRO_ANIM_OFF = 0,
-  INTRO_ANIM_CONVERGE = 1, // Dot Converge (default)
+  INTRO_ANIM_CONVERGE = 1, // Dot Converge
   INTRO_ANIM_SEGMENT = 2,  // Segment Light-Up
+  INTRO_ANIM_DOTBYDOT = 3, // Dot by Dot (default)
   INTRO_ANIM_COUNT
 };
 enum {
@@ -132,7 +133,7 @@ static int s_time_fmt = TFMT_24H;
 static int s_wx_icon = WX_STYLE_SWISS;
 static int s_show_alarm = 0;
 static int s_color_accents = 0;
-static int s_intro_anim = INTRO_ANIM_CONVERGE;
+static int s_intro_anim = INTRO_ANIM_DOTBYDOT;
 static int s_intro_state = INTRO_STATE_DONE;
 static int s_intro_prog = 1000;
 static AppTimer *s_intro_fallback_timer = NULL;
@@ -256,12 +257,21 @@ static uint8_t first_n_segments_mask(uint8_t present_mask, int n) {
   return out;
 }
 
+// Deterministic per-dot pseudo-random threshold in [0, 999] from (global_col, row).
+static int dotbydot_threshold(int gcol, int r) {
+  uint32_t h = (uint32_t)(gcol + 1) * 374761393u + (uint32_t)(r + 1) * 668265263u;
+  h = (h ^ (h >> 13)) * 1274126177u;
+  h ^= (h >> 16);
+  return (int)(h % 1000u);
+}
+
 // Draws a dot string; the `hide` character (e.g. ':' for a blinking
 // colon) still advances the pen but is not drawn, so layout is stable.
 // During return-from-menu intro animations, gates dots strictly inside glyph
 // strokes without changing character coordinates:
 //   - INTRO_ANIM_CONVERGE: sweeps left-to-right column-by-column across total_cols.
 //   - INTRO_ANIM_SEGMENT: lights digits left-to-right, segment-by-segment (colon in place).
+//   - INTRO_ANIM_DOTBYDOT: lights individual dots in deterministic pseudo-random order.
 static void draw_dot_string(GContext *ctx, const char *str, int x, int y,
                             int pitch, int dot, int gap, char hide,
                             int total_cols) {
@@ -269,6 +279,10 @@ static void draw_dot_string(GContext *ctx, const char *str, int x, int y,
   bool intro_active = (s_intro_state != INTRO_STATE_DONE &&
                        s_intro_anim > INTRO_ANIM_OFF &&
                        s_intro_anim < INTRO_ANIM_COUNT);
+  if (intro_active && s_intro_anim == INTRO_ANIM_DOTBYDOT &&
+      s_intro_state == INTRO_STATE_PENDING) {
+    return;
+  }
 
   int col_limit = total_cols;
   if (intro_active && s_intro_anim == INTRO_ANIM_CONVERGE) {
@@ -334,6 +348,10 @@ static void draw_dot_string(GContext *ctx, const char *str, int x, int y,
           if (bits & (1 << (g->width - 1 - c))) {
             if (intro_active && s_intro_anim == INTRO_ANIM_CONVERGE &&
                 (cur_col + c) >= col_limit) {
+              continue;
+            }
+            if (intro_active && s_intro_anim == INTRO_ANIM_DOTBYDOT &&
+                dotbydot_threshold(cur_col + c, r) >= s_intro_prog) {
               continue;
             }
             if (seg_mask != 0x7F &&
@@ -1309,10 +1327,15 @@ static void draw_page_fit(GContext *ctx, time_t now) {
 #define AMPM_H (AMPM_ROWS * AMPM_PITCH - 1)
 
 static void draw_ampm_pixmap(GContext *ctx, const char **map, int x, int y,
-                             int base_col, int col_limit) {
+                             int base_col, int col_limit, bool dotbydot) {
   for (int r = 0; r < AMPM_ROWS; r++) {
     for (int c = 0; map[r][c]; c++) {
-      if (map[r][c] == 'X' && (base_col + c) < col_limit) {
+      if (map[r][c] == 'X') {
+        if ((base_col + c) >= col_limit) continue;
+        if (dotbydot &&
+            dotbydot_threshold(base_col + c, r + (GLYPH_ROWS - AMPM_ROWS)) >= s_intro_prog) {
+          continue;
+        }
         graphics_fill_rect(ctx,
             GRect(x + c * AMPM_PITCH, y + r * AMPM_PITCH, AMPM_DOT, AMPM_DOT),
             0, GCornerNone);
@@ -1348,6 +1371,7 @@ static void draw_ampm_badge(GContext *ctx, bool is_pm, int x, int y,
     "X...X",
   };
   int col_limit = total_cols;
+  bool dotbydot = false;
   if (s_intro_state != INTRO_STATE_DONE &&
       s_intro_anim > INTRO_ANIM_OFF && s_intro_anim < INTRO_ANIM_COUNT) {
     if (s_intro_anim == INTRO_ANIM_CONVERGE) {
@@ -1357,11 +1381,14 @@ static void draw_ampm_badge(GContext *ctx, bool is_pm, int x, int y,
           : total_cols;
     } else if (s_intro_anim == INTRO_ANIM_SEGMENT) {
       if (s_intro_state == INTRO_STATE_PENDING || s_intro_prog < 1000) return;
+    } else if (s_intro_anim == INTRO_ANIM_DOTBYDOT) {
+      if (s_intro_state == INTRO_STATE_PENDING) return;
+      dotbydot = true;
     }
   }
   int ampm_start_col = digits_cols + 1;
-  draw_ampm_pixmap(ctx, is_pm ? GLYPH_P : GLYPH_A, x, y, ampm_start_col, col_limit);
-  draw_ampm_pixmap(ctx, GLYPH_M, x + 4 * AMPM_PITCH, y, ampm_start_col + 4, col_limit);
+  draw_ampm_pixmap(ctx, is_pm ? GLYPH_P : GLYPH_A, x, y, ampm_start_col, col_limit, dotbydot);
+  draw_ampm_pixmap(ctx, GLYPH_M, x + 4 * AMPM_PITCH, y, ampm_start_col + 4, col_limit, dotbydot);
 }
 
 static void canvas_update(Layer *layer, GContext *ctx) {
@@ -1706,9 +1733,9 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     persist_write_int(PERSIST_COLOR_ACCENTS, s_color_accents);
   }
   if ((tp = dict_find(iter, MESSAGE_KEY_IntroAnim))) {
-    int v = tuple_int(tp, INTRO_ANIM_CONVERGE);
+    int v = tuple_int(tp, INTRO_ANIM_DOTBYDOT);
     if (v < INTRO_ANIM_OFF || v >= INTRO_ANIM_COUNT) {
-      v = INTRO_ANIM_CONVERGE;
+      v = INTRO_ANIM_DOTBYDOT;
     }
     s_intro_anim = v;
     persist_write_int(PERSIST_INTRO_ANIM, s_intro_anim);
@@ -1858,7 +1885,9 @@ static void intro_start_animation(void) {
     if (s_canvas) layer_mark_dirty(s_canvas);
     return;
   }
-  uint32_t duration_ms = (s_intro_anim == INTRO_ANIM_SEGMENT) ? 280 : 220;
+  uint32_t duration_ms = 200;
+  if (s_intro_anim == INTRO_ANIM_CONVERGE) duration_ms = 220;
+  else if (s_intro_anim == INTRO_ANIM_SEGMENT) duration_ms = 280;
   animation_set_duration(anim, duration_ms);
   animation_set_curve(anim, AnimationCurveLinear);
   animation_set_implementation(anim, &s_intro_anim_impl);
@@ -1938,7 +1967,7 @@ static void init(void) {
   load_persist_int(PERSIST_WX_ICON, &s_wx_icon, 0, WX_STYLE_COUNT - 1, WX_STYLE_SWISS);
   load_persist_int(PERSIST_SHOW_ALARM, &s_show_alarm, 0, 1, 0);
   load_persist_int(PERSIST_COLOR_ACCENTS, &s_color_accents, 0, 1, 0);
-  load_persist_int(PERSIST_INTRO_ANIM, &s_intro_anim, INTRO_ANIM_OFF, INTRO_ANIM_COUNT - 1, INTRO_ANIM_CONVERGE);
+  load_persist_int(PERSIST_INTRO_ANIM, &s_intro_anim, INTRO_ANIM_OFF, INTRO_ANIM_COUNT - 1, INTRO_ANIM_DOTBYDOT);
   load_persist_int(PERSIST_TIME_FMT, &s_time_fmt, TFMT_24H, TFMT_12H, TFMT_24H);
   load_persist_int(PERSIST_BLINK, &s_blink, 0, 1, 0);
   if (persist_exists(PERSIST_TEMP)) {

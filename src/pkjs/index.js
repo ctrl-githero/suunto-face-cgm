@@ -16,7 +16,7 @@ var I18N = {
     IntroAnim: {
       label: '入场动画',
       description: '仅在从系统菜单返回表盘时播放一次，不影响表盘内切页与走时',
-      options: ['关', '点阵汇聚', '段码点亮']
+      options: ['关', '点阵汇聚', '段码点亮', '点阵逐点']
     },
     TimeFmt: {
       label: '时间制式',
@@ -97,7 +97,7 @@ var I18N = {
     IntroAnim: {
       label: 'Intro Animation',
       description: 'Plays once when returning to the watchface from the system menu; does not affect in-face page switches.',
-      options: ['Off', 'Dot Converge', 'Segment Light-Up']
+      options: ['Off', 'Dot Converge', 'Segment Light-Up', 'Dot by Dot']
     },
     TimeFmt: {
       label: 'Time Format',
@@ -210,13 +210,14 @@ var clayConfig = [
   {
     type: 'select',
     messageKey: 'IntroAnim',
-    defaultValue: '1',
+    defaultValue: '3',
     label: '入场动画',
     description: '仅在从系统菜单返回表盘时播放一次，不影响表盘内切页与走时',
     options: [
       { label: '关', value: '0' },
       { label: '点阵汇聚', value: '1' },
-      { label: '段码点亮', value: '2' }
+      { label: '段码点亮', value: '2' },
+      { label: '点阵逐点', value: '3' }
     ]
   },
   {
@@ -434,8 +435,8 @@ function customClayFn() {
     var introItem = clayConfig.getItemByMessageKey('IntroAnim');
     if (introItem) {
       var iv = String(introItem.get());
-      if (iv !== '0' && iv !== '1' && iv !== '2') {
-        introItem.set('1');
+      if (iv !== '0' && iv !== '1' && iv !== '2' && iv !== '3') {
+        introItem.set('3');
       }
     }
     var langItem = clayConfig.getItemByMessageKey('Lang');
