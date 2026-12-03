@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suunto Core Like — 返回主页动画方案交互演示</title>
+<style>
+  :root {
+    --bg: #111417;
+    --panel: #1a1f24;
+    --panel-2: #222930;
+    --border: #2e3740;
+    --text: #e8edf2;
+    --muted: #8f9ba8;
+    --accent: #3b82c4;
+    --accent-hi: #55aaff;
+    --warn: #d99b26;
+    --ok: #2ea06b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 20px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    line-height: 1.5;
+  }
+  .wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+    margin-bottom: 20px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+  header .sub {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 440px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+  .stage-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .bezel {
+    background: #090b0d;
+    border: 3px solid #39424c;
+    border-radius: 22px;
+    padding: 14px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), inset 0 0 0 1px #1d2329;
+  }
+  canvas#watch {
+    display: block;
+    width: 360px;
+    height: 410.4px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    border-radius: 6px;
+    background: #000;
+  }
+  .status-strip {
+    width: 100%;
+    margin-top: 14px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+  .status-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .phase-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 11px;
+    background: #28323c;
+    color: var(--text);
+  }
+  .phase-badge.sys { background: #3b2f16; color: #f5c35b; }
+  .phase-badge.run { background: #14334d; color: var(--accent-hi); }
+  .phase-badge.done { background: #143627; color: #5bd69c; }
+  .prog-track {
+    margin-top: 8px;
+    height: 5px;
+    background: #14181c;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .prog-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent-hi);
+  }
+  .watch-toggles {
+    width: 100%;
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+  }
+  .pill-btn {
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .pill-btn:hover { border-color: #556473; }
+  .pill-btn.active {
+    background: #18324a;
+    border-color: var(--accent-hi);
+    color: #fff;
+  }
+  .controls-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .card h2 {
+    margin: 0 0 10px 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #cdd6df;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .scene-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .scene-tab {
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--muted);
+    padding: 10px 12px;
+    border-radius: 9px;
+    text-align: left;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .scene-tab strong {
+    display: block;
+    color: var(--text);
+    font-size: 13px;
+    margin-bottom: 2px;
+  }
+  .scene-tab.active {
+    background: #172d42;
+    border-color: var(--accent-hi);
+    color: #c8def2;
+  }
+  .scene-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    padding-top: 4px;
+  }
+  .primary-btn {
+    border: 1px solid var(--accent-hi);
+    background: #1c4a75;
+    color: #fff;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .primary-btn:hover { background: #225a8f; }
+  .hint {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .scheme-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  @media (max-width: 600px) {
+    .scheme-list { grid-template-columns: 1fr; }
+  }
+  .scheme-btn {
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    padding: 10px 11px;
+    border-radius: 9px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .scheme-btn:hover { border-color: #5a6c7d; }
+  .scheme-btn.active {
+    background: #172d42;
+    border-color: var(--accent-hi);
+  }
+  .scheme-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .stars {
+    color: #f0b429;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+  .scheme-meta {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .spec-box {
+    font-size: 13px;
+    color: #d6dee6;
+  }
+  .spec-box .meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .tag {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: #c5d1dc;
+  }
+  .tag.approx {
+    background: #332712;
+    border-color: #6b501c;
+    color: #f4c76b;
+  }
+  .spec-box p {
+    margin: 6px 0;
+    font-size: 12.5px;
+    color: #bcc7d2;
+  }
+  .spec-box p strong { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Suunto Core Like — 返回主页动画方案交互演示</h1>
+    <div class="sub">Pebble Time 2（200×228 像素等比放大）· 对齐 <code>docs/return-animation-ideas.md</code> 全部 6 套方案</div>
+  </header>
+
+  <div class="grid">
+    <!-- Left: Watch simulator -->
+    <div class="stage-card">
+      <div class="bezel">
+        <canvas id="watch" width="200" height="228"></canvas>
+      </div>
+
+      <div class="status-strip">
+        <div class="status-row">
+          <span id="phaseBadge" class="phase-badge done">稳态待机</span>
+          <span id="frameInfo" class="hint">Frame 0 / 0 · 0ms</span>
+        </div>
+        <div class="prog-track"><div id="progFill" class="prog-fill"></div></div>
+      </div>
+
+      <div class="watch-toggles">
+        <button id="btnThemeLcd" class="pill-btn active" onclick="setTheme(1)">Core 浅色 LCD</button>
+        <button id="btnThemeDark" class="pill-btn" onclick="setTheme(0)">Ambit 黑底</button>
+        <button id="btnAccent" class="pill-btn" onclick="toggleAccent()">彩色点缀：关</button>
+        <button id="btnSlow" class="pill-btn" onclick="toggleSlow()">慢放 0.35×：关</button>
+      </div>
+    </div>
+
+    <!-- Right: Controls -->
+    <div class="controls-col">
+      <!-- Scenario switcher -->
+      <div class="card">
+        <h2>
+          <span>1. 选择演示场景入口</span>
+          <span class="hint">两种场景均支持全部 6 套方案即时播放</span>
+        </h2>
+        <div class="scene-tabs">
+          <button id="tabAppMenu" class="scene-tab active" onclick="setScene('appmenu')">
+            <strong>场景 B：系统 App 菜单 → 返回表盘（主场景）</strong>
+            模拟 Launcher 按 Back 切回表盘：先系统切入过渡，再 did_focus 接棒
+          </button>
+          <button id="tabInFace" class="scene-tab" onclick="setScene('inface')">
+            <strong>场景 A：表盘内页 → 返回主页 (DATE)</strong>
+            先切到 WEATHER / TREND / FIT，再返回 DATE 首页
+          </button>
+        </div>
+
+        <!-- App menu controls -->
+        <div id="ctrlAppMenu" class="scene-actions">
+          <button class="pill-btn" onclick="openAppMenu()">进入 App 菜单页</button>
+          <button class="primary-btn" onclick="triggerAppMenuReturn()">← 按 Back 返回表盘（播放当前方案）</button>
+          <span class="hint">点击下方任意方案按钮也会立刻从 App 菜单演示返回</span>
+        </div>
+
+        <!-- In-watchface controls -->
+        <div id="ctrlInFace" class="scene-actions" style="display:none;">
+          <span class="hint">先切到子页：</span>
+          <button id="pgWeather" class="pill-btn active" onclick="selectSourcePage(1)">WEATHER</button>
+          <button id="pgTrend" class="pill-btn" onclick="selectSourcePage(2)">TREND</button>
+          <button id="pgFit" class="pill-btn" onclick="selectSourcePage(3)">FIT</button>
+          <button class="primary-btn" onclick="triggerInFaceReturn()">返回主页 DATE（播放当前方案）</button>
+        </div>
+      </div>
+
+      <!-- 6 Schemes -->
+      <div class="card">
+        <h2>
+          <span>2. 点击切换并立即播放方案</span>
+          <span class="hint">时长与帧数严格对齐文档设计</span>
+        </h2>
+        <div id="schemeList" class="scheme-list"></div>
+      </div>
+
+      <!-- Spec / Notes -->
+      <div class="card spec-box">
+        <h2 id="specTitle">方案说明</h2>
+        <div id="specTags" class="meta-pills"></div>
+        <p id="specDesc"></p>
+        <p id="specNote"></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  // === Exact Watchface Bitmaps & Fonts from src/c/digits.h & src/c/main.c ===
+  var GLYPH_ROWS = 14;
+  var DIGITS = {
+    '0': { w: 6, r: [63,63,51,51,51,51,51,51,51,51,51,51,63,63] },
+    '1': { w: 4, r: [15,15, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3] },
+    '2': { w: 6, r: [63,63, 3, 3, 3, 3,63,63,48,48,48,48,63,63] },
+    '3': { w: 6, r: [63,63, 3, 3, 3, 3,63,63, 3, 3, 3, 3,63,63] },
+    '4': { w: 6, r: [51,51,51,51,51,51,63,63, 3, 3, 3, 3, 3, 3] },
+    '5': { w: 6, r: [63,63,48,48,48,48,63,63, 3, 3, 3, 3,63,63] },
+    '6': { w: 6, r: [63,63,48,48,48,48,63,63,51,51,51,51,63,63] },
+    '7': { w: 6, r: [63,63, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3] },
+    '8': { w: 6, r: [63,63,51,51,51,51,63,63,51,51,51,51,63,63] },
+    '9': { w: 6, r: [63,63,51,51,51,51,63,63, 3, 3, 3, 3,63,63] },
+    ':': { w: 2, r: [ 0, 0, 0, 0, 3, 3, 0, 0, 3, 3, 0, 0, 0, 0] }
+  };
+
+  var HEART_MAP = [
+    "..XXX.....XXX..",
+    ".XXXXX...XXXXX.",
+    "XXXXXXXXXXXXXXX",
+    "XXXXXXXXXXXXXXX",
+    "XXXXXXXXXXXXXXX",
+    ".XXXXXXXXXXXXX.",
+    "..XXXXXXXXXXX..",
+    "...XXXXXXXXX...",
+    "....XXXXXXX....",
+    ".....XXXXX.....",
+    "......XXX......",
+    ".......X......."
+  ];
+
+  var FOOT_MAP = [
+    "..XXX........",
+    ".XXXXX.......",
+    ".XXXXX.......",
+    ".XXXXX...XXX.",
+    "..XXX...XXXXX",
+    "........XXXXX",
+    "..XXX...XXXXX",
+    "..XXX....XXX.",
+    "..XX.........",
+    "........XXX..",
+    "........XXX..",
+    ".........XX.."
+  ];
+
+  // Suunto 7-row 1-dot DATE glyphs (pitch 5, dot 4) from src/c/main.c
+  var D_PITCH = 5, D_DOT = 4;
+  var SUUNTO_GLYPHS = {
+    'W': { c: 5, d: [[0,0,1,7],[4,0,1,7],[1,5,1,1],[3,5,1,1],[2,3,1,2]] },
+    'S': { c: 3, d: [[0,0,3,1],[0,1,1,2],[0,3,3,1],[2,4,1,2],[0,6,3,1]] },
+    'T': { c: 3, d: [[0,0,3,1],[1,1,1,6]] },
+    'M': { c: 5, d: [[0,0,1,7],[4,0,1,7],[1,1,1,1],[3,1,1,1],[2,2,1,2]] },
+    'F': { c: 3, d: [[0,0,1,7],[1,0,2,1],[1,3,2,1]] },
+    'a': { c: 3, d: [[0,2,3,1],[2,3,1,4],[0,4,2,1],[0,5,1,1],[0,6,3,1]] },
+    'd': { c: 3, d: [[2,0,1,7],[0,2,2,1],[0,3,1,3],[0,6,2,1]] },
+    'e': { c: 3, d: [[0,2,3,1],[0,3,1,3],[2,3,1,1],[1,4,2,1],[0,6,3,1]] },
+    'h': { c: 3, d: [[0,0,1,7],[1,2,2,1],[2,3,1,4]] },
+    'i': { c: 1, d: [[0,0,1,1],[0,2,1,5]] },
+    'n': { c: 3, d: [[0,2,1,5],[1,2,2,1],[2,3,1,4]] },
+    'o': { c: 3, d: [[0,2,3,1],[0,6,3,1],[0,3,1,3],[2,3,1,3]] },
+    'r': { c: 3, d: [[0,2,1,5],[1,2,2,1]] },
+    't': { c: 3, d: [[1,1,1,6],[0,2,3,1],[2,6,1,1]] },
+    'u': { c: 3, d: [[0,2,1,4],[2,2,1,4],[0,6,3,1]] },
+    '0': { c: 3, d: [[0,0,3,1],[0,6,3,1],[0,1,1,5],[2,1,1,5]] },
+    '1': { c: 2, d: [[0,0,2,1],[1,1,1,6]] },
+    '2': { c: 3, d: [[0,0,3,1],[2,1,1,2],[0,3,3,1],[0,4,1,2],[0,6,3,1]] },
+    '3': { c: 3, d: [[0,0,3,1],[0,3,3,1],[0,6,3,1],[2,1,1,5]] },
+    '4': { c: 3, d: [[0,0,1,3],[0,3,3,1],[2,0,1,7]] },
+    '5': { c: 3, d: [[0,0,3,1],[0,1,1,2],[0,3,3,1],[2,4,1,2],[0,6,3,1]] },
+    '6': { c: 3, d: [[0,0,3,1],[0,1,1,5],[0,3,3,1],[2,4,1,2],[0,6,3,1]] },
+    '7': { c: 3, d: [[0,0,3,1],[2,1,1,6]] },
+    '8': { c: 3, d: [[0,0,3,1],[0,3,3,1],[0,6,3,1],[0,1,1,5],[2,1,1,5]] },
+    '9': { c: 3, d: [[0,0,3,1],[0,1,1,2],[0,3,3,1],[2,1,1,5],[0,6,3,1]] },
+    '.': { c: 1, d: [[0,6,1,1]] }
+  };
+
+  var PAGE_LABELS = ['DATE', 'WEATHER', 'TREND', 'FIT'];
+  var PAGE_CENTERS = [24, 80, 140, 182];
+  var BAND_Y = 131;
+
+  // === 6 Schemes strictly matching docs/return-animation-ideas.md ===
+  var SCHEMES = [
+    {
+      id: 1,
+      name: '方案 1：大时间逐位点阵卷落',
+      en: 'Digit Cascade Row-Scan',
+      stars: '★★★★★',
+      rank: '总排序 #1（最推荐）',
+      durationMs: 280,
+      frames: 9,
+      approxAppMenu: '系统窗口切入过渡为网页近似模拟；表盘 did_focus 接棒后的 9 帧点阵逐行卷落 1:1 还原。',
+      approxInFace: '表盘内返主页模式（近似模拟）：同步演示 2px 选框滑回 DATE + 底部 7 行点阵逐行扫描。',
+      desc: '顶部 3 格与标签条在系统过渡期间已在位；did_focus(true) 接棒后，中央 4 位 6×14 大时间按从左到右错峰 35ms 沿笔画自上而下逐行点亮，底部 DATE 7 行点阵滞后 90ms 轻扫到位。',
+      reason: '把大号点阵时间做成 Suunto 液晶通电自检般的逐位锁止，不拆图层、双屏双外观零风险。'
+    },
+    {
+      id: 2,
+      name: '方案 2：笔画内点阵像素凝聚',
+      en: 'Dot-Matrix Pixel Lock-In',
+      stars: '★★★★★',
+      rank: '总排序 #2（极客/最省电）',
+      durationMs: 180,
+      frames: 4,
+      approxAppMenu: '系统窗口切入过渡为网页近似模拟；笔画内 4 批确定性哈希点亮 1:1 还原。',
+      approxInFace: '表盘内返主页模式：选框切回 DATE，底部 1-dot 日期笔画点位按 4 批像素凝聚锁定。',
+      desc: '仅在数字自身有效笔画点位内按确定性位运算分 4 批（25% → 50% → 75% → 100%）快速点亮，空白区域全程零杂点；干脆利落、仅 4 帧。',
+      reason: '仅需十余行代码、4 帧极省电、点阵辨识度拉满。'
+    },
+    {
+      id: 3,
+      name: '方案 3：三段式仪表错峰汇聚',
+      en: 'Three-Zone Instrument Stagger',
+      stars: '★★★★☆',
+      rank: '总排序 #4（0 延迟读时）',
+      durationMs: 200,
+      frames: 6,
+      approxAppMenu: '系统窗口切入过渡为网页近似模拟；大时间 0 延迟在位 + 顶/底 ±6px 收拢与 3px 框脉冲 1:1 还原。',
+      approxInFace: '表盘内返主页模式（近似模拟）：底部首页从下方 +6px 极微距上浮落位 + DATE 选框 3px 脉冲确认。',
+      desc: '中央大号时间一进场即完整可读（0 延迟），随后顶部 3 格从上方 -6px 下落、底部从下方 +6px 上浮向中间汇聚，最后选中框做 1 帧 3px 加粗脉冲锁止。',
+      reason: '唯一做到切回瞬间 0 延迟读时间的方案，工具表实用主义满分。'
+    },
+    {
+      id: 4,
+      name: '方案 4：全屏单线液晶扫描揭幕',
+      en: 'Full-Face LCD Sweep',
+      stars: '★★★★☆',
+      rank: '总排序 #5（零侵入硬核）',
+      durationMs: 240,
+      frames: 8,
+      approxAppMenu: '系统窗口切入过渡为网页近似模拟；2px 水平扫描线自大时间顶边向下揭幕 1:1 还原。',
+      approxInFace: '表盘内返主页模式：2px 水平扫描线仅扫过底部功能区（y=150..228），揭露 DATE 主页。',
+      desc: '一条 2px 水平亮线（黑底白线 / 浅底黑线）高速向下扫过屏幕，线经过处立即露出完整表盘内容，扫至底边后细线消失，宛如气压计/测绘仪刷新。',
+      reason: '不修改任何现有绘制函数、硬核仪器气质强、全页通用。'
+    },
+    {
+      id: 5,
+      name: '方案 5：中轴冒号对焦展开',
+      en: 'Center-Out Colon Focus',
+      stars: '★★★★☆',
+      rank: '总排序 #3（极简/圆屏佳）',
+      durationMs: 160,
+      frames: 4,
+      approxAppMenu: '系统窗口切入过渡为网页近似模拟；以冒号为中心对称展开 1:1 还原。',
+      approxInFace: '表盘内返主页模式（近似模拟）：DATE 选框切回，底部日期文字自中心向左右对称展开。',
+      desc: '系统过渡期间中央冒号 : 作为准星先在位；did_focus(true) 后向左右对称亮出内侧两位 → 外侧两位，3–4 帧极速完成，干净耐看。',
+      reason: '功耗最低、代码极简，以冒号为圆心的对称几何对 Round 2 圆屏尤为加分。'
+    },
+    {
+      id: 6,
+      name: '方案 6：大时间整点阵微距上卷',
+      en: 'Dot-Grid Micro-Roll',
+      stars: '★★★☆☆',
+      rank: '总排序 #6（机械滚轮感）',
+      durationMs: 200,
+      frames: 6,
+      approxAppMenu: '系统窗口切入过渡为网页近似模拟；整数点阵格（3 格 = 18px）错峰上卷锁位 1:1 还原。',
+      approxInFace: '表盘内返主页模式（近似模拟）：底部 DATE 1-dot 点阵按整数点阵格（2 格 = 10px）向上卷入锁位。',
+      desc: '中央 4 位大号点阵时间从下方 3 格点阵行按整数点阵格步进向上卷入槽位（从左到右微错峰 25ms），绝不切出半截像素，模拟机械数字滚轮最后一步咔嗒锁止。',
+      reason: '整数点阵格上卷手感细腻不糊像素，但行程短、惊艳度略逊于方案 1 与方案 2。'
+    }
+  ];
+
+  // === State ===
+  var canvas = document.getElementById('watch');
+  var ctx = canvas.getContext('2d');
+  var state = {
+    theme: 1,          // 1 = Core Light LCD (#AAAAAA/#000000), 0 = Ambit Dark (#000000/#FFFFFF)
+    accent: false,     // ColorAccents toggle
+    slow: false,       // 0.35x slow-mo
+    scene: 'appmenu',  // 'appmenu' | 'inface'
+    inAppMenu: false,  // currently sitting on simulated App Menu
+    sourcePage: 1,     // 1=WEATHER, 2=TREND, 3=FIT for in-face return
+    page: 0,           // current bottom page shown on watch
+    schemeId: 1,
+    anim: null         // active animation object
+  };
+
+  function bgColor() { return state.theme === 1 ? '#AAAAAA' : '#000000'; }
+  function fgColor() { return state.theme === 1 ? '#000000' : '#FFFFFF'; }
+
+  function easeOutQuad(t) {
+    return 1 - (1 - t) * (1 - t);
+  }
+
+  function getClockStrings() {
+    var d = new Date();
+    var hh = d.getHours();
+    var mm = d.getMinutes();
+    var wd = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()];
+    var dd = d.getDate();
+    var mo = d.getMonth() + 1;
+    function p2(n) { return n < 10 ? '0' + n : '' + n; }
+    return {
+      time: p2(hh) + ':' + p2(mm),
+      wd: wd,
+      date: p2(dd) + '.' + mo + '.',
+      hour: hh
+    };
+  }
+
+  // === Low-level exact Pebble-like pixel drawing ===
+  function drawPixmap(map, x, y, color) {
+    ctx.fillStyle = color;
+    for (var r = 0; r < map.length; r++) {
+      var row = map[r];
+      for (var c = 0; c < row.length; c++) {
+        if (row[c] === 'X') ctx.fillRect(x + c, y + r, 1, 1);
+      }
+    }
+  }
+
+  function roundRectStroke(x, y, w, h, r, lw, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    var x0 = x + lw / 2, y0 = y + lw / 2, rw = w - lw, rh = h - lw;
+    ctx.moveTo(x0 + r, y0);
+    ctx.lineTo(x0 + rw - r, y0);
+    ctx.quadraticCurveTo(x0 + rw, y0, x0 + rw, y0 + r);
+    ctx.lineTo(x0 + rw, y0 + rh - r);
+    ctx.quadraticCurveTo(x0 + rw, y0 + rh, x0 + rw - r, y0 + rh);
+    ctx.lineTo(x0 + r, y0 + rh);
+    ctx.quadraticCurveTo(x0, y0 + rh, x0, y0 + rh - r);
+    ctx.lineTo(x0, y0 + r);
+    ctx.quadraticCurveTo(x0, y0, x0 + r, y0);
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  function drawTopRow(dy) {
+    var fg = fgColor();
+    var yc = 14 + dy;
+    ctx.font = 'bold 16px "DejaVu Sans Condensed", "Arial Narrow", Arial, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = fg;
+
+    // Left: steps
+    drawPixmap(FOOT_MAP, 2, Math.round(yc - 6), fg);
+    ctx.textAlign = 'left';
+    ctx.fillText('8420', 19, yc + 1);
+
+    // Center: HR
+    drawPixmap(HEART_MAP, 81, Math.round(yc - 6), fg);
+    ctx.fillText('72', 100, yc + 1);
+
+    // Right: Battery 85%
+    ctx.textAlign = 'right';
+    ctx.fillText('85%', 172, yc + 1);
+    var bx = 176, by = Math.round(yc - 6);
+    ctx.strokeStyle = fg;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 0.5, by + 0.5, 16, 11);
+    ctx.fillRect(bx + 18, by + 3, 3, 6);
+    ctx.fillRect(bx + 2, by + 2, 11, 8);
+  }
+
+  function dotStringCells(str) {
+    var cells = 0;
+    for (var i = 0; i < str.length; i++) {
+      cells += (DIGITS[str[i]] || DIGITS['0']).w;
+      if (i + 1 < str.length) cells += 1;
+    }
+    return cells;
+  }
+
+  // Draws big 6x14 dot-matrix time with optional per-scheme animation mode
+  function drawBigTime(str, opts) {
+    opts = opts || {};
+    var cells = dotStringCells(str);
+    var pitch = (cells * 6 <= 192) ? 6 : 5;
+    var dot = pitch - 1;
+    var totalW = cells * pitch - 1;
+    var h = GLYPH_ROWS * pitch - 1;
+    var x = Math.floor((200 - totalW) / 2);
+    var y0 = 36 + Math.floor((88 - h) / 2);
+    ctx.fillStyle = fgColor();
+
+    for (var idx = 0; idx < str.length; idx++) {
+      var g = DIGITS[str[idx]] || DIGITS['0'];
+      var drawChar = true;
+      var maxRow = GLYPH_ROWS;
+      var rowOff = 0;
+      var lockStage = 4;
+
+      if (opts.mode === 'cascade') {
+        // Staggered 35ms left-to-right across 5 chars over 280ms
+        var stagger = (idx * 35) / 280;
+        var span = 1 - ((str.length - 1) * 35) / 280;
+        var localT = Math.max(0, Math.min(1, (opts.t - stagger) / span));
+        maxRow = Math.round(easeOutQuad(localT) * GLYPH_ROWS);
+      } else if (opts.mode === 'lock') {
+        lockStage = opts.stage; // 0..4
+      } else if (opts.mode === 'colon_focus') {
+        // Colon at idx=2; step 0 -> only idx 2; step 1 -> 1,2,3; step 2+ -> all
+        var dist = Math.abs(idx - 2);
+        if (dist > opts.step) drawChar = false;
+      } else if (opts.mode === 'micro_roll') {
+        var staggerR = (idx * 25) / 200;
+        var spanR = 1 - ((str.length - 1) * 25) / 200;
+        var lt = Math.max(0, Math.min(1, (opts.t - staggerR) / spanR));
+        rowOff = Math.round((1 - easeOutQuad(lt)) * 3); // 3..0 grid rows
+      }
+
+      if (drawChar && maxRow > 0 && lockStage > 0) {
+        for (var r = 0; r < GLYPH_ROWS; r++) {
+          if (r >= maxRow) continue;
+          var dr = r + rowOff;
+          if (dr < 0 || dr >= GLYPH_ROWS) continue;
+          var bits = g.r[r];
+          for (var c = 0; c < g.w; c++) {
+            if (bits & (1 << (g.w - 1 - c))) {
+              if (lockStage < 4 && (((c * 7 + r * 13 + idx * 5) & 3) >= lockStage)) continue;
+              ctx.fillRect(x + c * pitch, y0 + dr * pitch, dot, dot);
+            }
+          }
+        }
+      }
+      x += (g.w + 1) * pitch;
+    }
+  }
+
+  function measureBandBox(pageIdx) {
+    ctx.font = 'bold 13px "DejaVu Sans Condensed", "Arial Narrow", Arial, sans-serif';
+    var lw = Math.ceil(ctx.measureText(PAGE_LABELS[pageIdx]).width);
+    return { bx: Math.round(PAGE_CENTERS[pageIdx] - lw / 2 - 4), bw: lw + 8 };
+  }
+
+  function drawPageBand(activePage, opts) {
+    opts = opts || {};
+    var fg = fgColor();
+    ctx.font = 'bold 13px "DejaVu Sans Condensed", "Arial Narrow", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = fg;
+
+    for (var i = 0; i < 4; i++) {
+      ctx.fillText(PAGE_LABELS[i], PAGE_CENTERS[i], BAND_Y + 10);
+    }
+
+    var box;
+    if (typeof opts.slideFrom === 'number') {
+      var b0 = measureBandBox(opts.slideFrom);
+      var b1 = measureBandBox(activePage);
+      var p = easeOutQuad(opts.slideT);
+      box = {
+        bx: Math.round(b0.bx + (b1.bx - b0.bx) * p),
+        bw: Math.round(b0.bw + (b1.bw - b0.bw) * p)
+      };
+    } else {
+      box = measureBandBox(activePage);
+    }
+    var strokeW = opts.pulseFrame ? 3 : 2;
+    roundRectStroke(box.bx, BAND_Y, box.bw, 19, 3, strokeW, fg);
+  }
+
+  function suuntoStrW(str) {
+    var cols = 0;
+    for (var i = 0; i < str.length; i++) {
+      cols += (SUUNTO_GLYPHS[str[i]] ? SUUNTO_GLYPHS[str[i]].c : 3);
+      if (i + 1 < str.length) cols += 1;
+    }
+    return cols * D_PITCH - 1;
+  }
+
+  function drawDatePage(clk, opts) {
+    opts = opts || {};
+    var dy = opts.dy || 0;
+    var maxRow = (typeof opts.maxRow === 'number') ? opts.maxRow : 7;
+    var lockStage = (typeof opts.lockStage === 'number') ? opts.lockStage : 4;
+    var rowOff = opts.rowOff || 0;
+    var centerStep = (typeof opts.centerStep === 'number') ? opts.centerStep : 99;
+
+    var full = clk.wd + ' ' + clk.date;
+    var wdW = suuntoStrW(clk.wd);
+    var dtW = suuntoStrW(clk.date);
+    var midGap = 15;
+    var totalW = wdW + midGap + dtW;
+    var x = Math.max(4, Math.floor((200 - totalW) / 2));
+    var y = 172 + dy;
+    ctx.fillStyle = fgColor();
+
+    var midIdx = Math.floor(full.length / 2);
+    var penX = x;
+    for (var i = 0; i < full.length; i++) {
+      var ch = full[i];
+      if (ch === ' ') {
+        penX += midGap - D_PITCH;
+        continue;
+      }
+      var g = SUUNTO_GLYPHS[ch];
+      var visible = Math.abs(i - midIdx) <= centerStep;
+      if (g && visible && maxRow > 0 && lockStage > 0) {
+        for (var k = 0; k < g.d.length; k++) {
+          var rect = g.d[k];
+          for (var r = rect[1]; r < rect[1] + rect[3]; r++) {
+            if (r >= maxRow) continue;
+            var dr = r + rowOff;
+            if (dr < 0 || dr >= 7) continue;
+            for (var c = rect[0]; c < rect[0] + rect[2]; c++) {
+              if (lockStage < 4 && (((c * 7 + r * 13 + i * 5) & 3) >= lockStage)) continue;
+              ctx.fillRect(penX + c * D_PITCH, y + dr * D_PITCH, D_DOT, D_DOT);
+            }
+          }
+        }
+      }
+      penX += ((g ? g.c : 3) + 1) * D_PITCH;
+    }
+  }
+
+  function drawWeatherPage(dy) {
+    dy = dy || 0;
+    var fg = fgColor();
+    var iconCol = state.accent ? (state.theme === 1 ? '#AA5500' : '#FFAA00') : fg;
+    // Geometric partly-cloudy icon centered around (32, 173+dy)
+    ctx.strokeStyle = iconCol;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(38, 166 + dy, 6, 0, Math.PI * 2);
+    ctx.stroke();
+    // Sun rays
+    var rays = [[38,156,38,158],[47,166,49,166],[45,159,46,158],[31,159,30,158]];
+    for (var i = 0; i < rays.length; i++) {
+      ctx.beginPath();
+      ctx.moveTo(rays[i][0], rays[i][1] + dy);
+      ctx.lineTo(rays[i][2], rays[i][3] + dy);
+      ctx.stroke();
+    }
+    // Cloud contour
+    ctx.fillStyle = bgColor();
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(17, 170 + dy, 24, 11, 5) : ctx.rect(17, 170 + dy, 24, 11);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 26px "DejaVu Sans Condensed", Arial, sans-serif';
+    ctx.fillText('18°', 90, 172 + dy);
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 16px "DejaVu Sans Condensed", Arial, sans-serif';
+    ctx.fillText('11°/22°', 194, 172 + dy);
+
+    ctx.strokeStyle = fg;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(10, 195.5 + dy); ctx.lineTo(190, 195.5 + dy);
+    ctx.moveTo(100.5, 202 + dy); ctx.lineTo(100.5, 220 + dy);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 15px "DejaVu Sans Condensed", Arial, sans-serif';
+    ctx.fillText('HUM 51%', 51, 211 + dy);
+    ctx.fillText('WIND 15', 149, 211 + dy);
+  }
+
+  function drawTrendPage(clk, dy) {
+    dy = dy || 0;
+    var fg = fgColor();
+    var pts = [18, 19, 20, 20, 19, 17, 16, 15, 15, 16, 17, 15];
+    var tmin = 15, tmax = 20;
+    var x0 = 8, x1 = 192, yTop = 175 + dy, yBot = 205 + dy, baseY = 211 + dy;
+    var px = [], py = [];
+    for (var i = 0; i < pts.length; i++) {
+      px.push(Math.round(x0 + (x1 - x0) * i / (pts.length - 1)));
+      py.push(Math.round(yBot - (pts[i] - tmin) * (yBot - yTop) / (tmax - tmin)));
+    }
+    ctx.fillStyle = fg;
+    ctx.font = 'bold 13px "DejaVu Sans Condensed", Arial, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillText('12H -3°', 8, 161 + dy);
+    ctx.textAlign = 'right';
+    ctx.fillText('H 20°  L 15°', 192, 161 + dy);
+
+    if (state.accent) {
+      ctx.fillStyle = '#0055AA';
+      ctx.beginPath();
+      ctx.moveTo(px[0], baseY);
+      for (var j = 0; j < px.length; j++) ctx.lineTo(px[j], py[j]);
+      ctx.lineTo(px[px.length - 1], baseY);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.strokeStyle = fg;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(px[0], py[0]);
+    for (var k = 1; k < px.length; k++) ctx.lineTo(px[k], py[k]);
+    ctx.stroke();
+
+    // Peak (idx 2) & trough (idx 7)
+    ctx.fillStyle = state.accent ? (state.theme === 1 ? '#AA0000' : '#FF5500') : fg;
+    ctx.beginPath(); ctx.arc(px[2], py[2], 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = state.accent ? (state.theme === 1 ? '#000000' : '#00AAFF') : fg;
+    ctx.beginPath(); ctx.arc(px[7], py[7], 3.5, 0, Math.PI * 2); ctx.fill();
+
+    // Baseline + ticks
+    ctx.strokeStyle = fg;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(8, baseY + 0.5); ctx.lineTo(192, baseY + 0.5);
+    var tx = [8, 69, 131, 192];
+    for (var m = 0; m < 4; m++) {
+      ctx.moveTo(tx[m] + 0.5, baseY); ctx.lineTo(tx[m] + 0.5, baseY + 3);
+    }
+    ctx.stroke();
+    ctx.fillStyle = fg;
+    ctx.font = '12px "DejaVu Sans Condensed", Arial, sans-serif';
+    var h0 = clk.hour;
+    var offs = [0, 4, 7, 11];
+    var aligns = ['left','center','center','right'];
+    for (var n = 0; n < 4; n++) {
+      var hr = (h0 + offs[n]) % 24;
+      ctx.textAlign = aligns[n];
+      ctx.fillText((hr < 10 ? '0' : '') + hr + 'h', tx[n], 220 + dy);
+    }
+  }
+
+  function drawFitPage(dy) {
+    dy = dy || 0;
+    var fg = fgColor();
+    drawPixmap(FOOT_MAP, 6, 158 + dy, fg);
+    ctx.fillStyle = fg;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 16px "DejaVu Sans Condensed", Arial, sans-serif';
+    ctx.fillText('8420', 25, 164 + dy);
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 13px "DejaVu Sans Condensed", Arial, sans-serif';
+    ctx.fillText('84% / 10K', 194, 164 + dy);
+
+    // Solid progress bar
+    ctx.fillStyle = '#555555';
+    ctx.fillRect(6, 179 + dy, 188, 6);
+    ctx.fillStyle = state.accent ? '#0055AA' : fg;
+    ctx.fillRect(6, 179 + dy, Math.round(188 * 0.84), 6);
+
+    ctx.strokeStyle = fg;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(4, 193.5 + dy); ctx.lineTo(196, 193.5 + dy);
+    [51, 100, 149].forEach(function(lx) {
+      ctx.moveTo(lx + 0.5, 197 + dy); ctx.lineTo(lx + 0.5, 224 + dy);
+    });
+    ctx.stroke();
+
+    var cols = [['DIST','6.4k'],['KCAL','380'],['SLEEP','7h42'],['HRV','62ms']];
+    var xs = [26, 75, 124, 173];
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'center';
+    for (var i = 0; i < 4; i++) {
+      ctx.font = '11px "DejaVu Sans Condensed", Arial, sans-serif';
+      ctx.fillText(cols[i][0], xs[i], 202 + dy);
+      ctx.font = 'bold 13px "DejaVu Sans Condensed", Arial, sans-serif';
+      ctx.fillText(cols[i][1], xs[i], 216 + dy);
+    }
+  }
+
+  function drawBottomDeck(pageIdx, clk, opts) {
+    if (pageIdx === 0) drawDatePage(clk, opts);
+    else if (pageIdx === 1) drawWeatherPage((opts && opts.dy) || 0);
+    else if (pageIdx === 2) drawTrendPage(clk, (opts && opts.dy) || 0);
+    else drawFitPage((opts && opts.dy) || 0);
+  }
+
+  // Simulated Pebble OS 4 App Launcher Menu (for Scenario B)
+  function drawAppMenuScreen(xOff) {
+    ctx.save();
+    ctx.translate(xOff || 0, 0);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, 200, 228);
+
+    // Highlighted selected item: Watchfaces (Pebble blue bar)
+    ctx.fillStyle = '#55AAFF';
+    ctx.fillRect(0, 0, 200, 52);
+
+    // Clock icon
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(24, 26, 12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(24, 26); ctx.lineTo(24, 19);
+    ctx.moveTo(24, 26); ctx.lineTo(29, 29);
+    ctx.stroke();
+
+    ctx.fillStyle = '#000000';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 18px "DejaVu Sans Condensed", Arial, sans-serif';
+    ctx.fillText('Watchfaces', 46, 18);
+    ctx.font = '13px "DejaVu Sans Condensed", Arial, sans-serif';
+    ctx.fillText('Suunto Core Like', 46, 37);
+
+    var items = [
+      ['Alarms', '07:00'],
+      ['Health', '8,420 steps'],
+      ['Music', 'Paused'],
+      ['Settings', 'System']
+    ];
+    for (var i = 0; i < items.length; i++) {
+      var y = 52 + i * 44;
+      ctx.strokeStyle = '#DDDDDD';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(200, y + 0.5); ctx.stroke();
+      ctx.fillStyle = '#555555';
+      ctx.fillRect(14, y + 12, 20, 20);
+      ctx.fillStyle = '#000000';
+      ctx.font = 'bold 16px "DejaVu Sans Condensed", Arial, sans-serif';
+      ctx.fillText(items[i][0], 46, y + 16);
+      ctx.fillStyle = '#555555';
+      ctx.font = '12px "DejaVu Sans Condensed", Arial, sans-serif';
+      ctx.fillText(items[i][1], 46, y + 32);
+    }
+    ctx.restore();
+  }
+
+  // Render watchface in steady state OR during an animation frame
+  function renderWatchface(xOff, animSpec) {
+    var clk = getClockStrings();
+    ctx.save();
+    ctx.translate(xOff || 0, 0);
+    ctx.fillStyle = bgColor();
+    ctx.fillRect(0, 0, 200, 228);
+
+    var a = animSpec || { phase: 'steady' };
+    var sid = a.schemeId || state.schemeId;
+    var mode = a.scene || state.scene;
+    var t = (typeof a.t === 'number') ? a.t : 1; // 0..1
+
+    if (a.phase === 'steady') {
+      drawTopRow(0);
+      drawBigTime(clk.time, {});
+      drawPageBand(state.page, {});
+      drawBottomDeck(state.page, clk, {});
+      ctx.restore();
+      return;
+    }
+
+    // === Scenario B: App Menu -> Back -> Watchface ===
+    if (mode === 'appmenu') {
+      if (sid === 1) {
+        // Scheme 1: Top & Band already visible during system slide; big digits cascade + bottom row scan after did_focus
+        drawTopRow(0);
+        if (a.phase === 'run') {
+          drawBigTime(clk.time, { mode: 'cascade', t: t });
+        }
+        drawPageBand(state.page, {});
+        if (a.phase === 'run') {
+          var bt = Math.max(0, Math.min(1, (t - 0.30) / 0.70));
+          if (state.page === 0) {
+            drawDatePage(clk, { maxRow: Math.round(easeOutQuad(bt) * 7) });
+          } else {
+            drawBottomDeck(state.page, clk, {});
+            var maskY = Math.round(150 + easeOutQuad(bt) * 78);
+            ctx.fillStyle = bgColor();
+            ctx.fillRect(0, maskY, 200, 228 - maskY);
+          }
+        }
+      } else if (sid === 2) {
+        // Scheme 2: Pixel Lock-In (4 stages)
+        drawTopRow(0);
+        var stage = (a.phase === 'sys') ? 0 : Math.min(4, Math.max(1, Math.ceil(t * 4)));
+        if (stage > 0) drawBigTime(clk.time, { mode: 'lock', stage: stage });
+        drawPageBand(state.page, {});
+        if (stage > 0) {
+          if (state.page === 0) drawDatePage(clk, { lockStage: stage });
+          else if (stage >= 2) drawBottomDeck(state.page, clk, {});
+        }
+      } else if (sid === 3) {
+        // Scheme 3: Three-Zone Stagger (Big time ready immediately at 0ms!)
+        drawBigTime(clk.time, {});
+        if (a.phase === 'run') {
+          var ep = easeOutQuad(Math.min(1, t / 0.8));
+          var dyTop = Math.round(-6 * (1 - ep));
+          var dyBot = Math.round(6 * (1 - ep));
+          drawTopRow(dyTop);
+          drawPageBand(state.page, { pulseFrame: (t >= 0.72 && t < 0.92) });
+          drawBottomDeck(state.page, clk, { dy: dyBot });
+        } else {
+          // During system slide: big time already readable, page band quiet
+          drawPageBand(state.page, {});
+        }
+      } else if (sid === 4) {
+        // Scheme 4: Full-Face LCD Sweep (starts from mid_y_top=36 so top row prevents blank screen)
+        drawTopRow(0);
+        drawBigTime(clk.time, {});
+        drawPageBand(state.page, {});
+        drawBottomDeck(state.page, clk, {});
+        var sweepY = (a.phase === 'sys') ? 34 : Math.round(34 + t * (228 - 34));
+        if (sweepY < 228) {
+          ctx.fillStyle = bgColor();
+          ctx.fillRect(0, sweepY, 200, 228 - sweepY);
+          if (a.phase === 'run') {
+            ctx.fillStyle = fgColor();
+            ctx.fillRect(4, sweepY - 1, 192, 2);
+          }
+        }
+      } else if (sid === 5) {
+        // Scheme 5: Center-Out Colon Focus (colon ready during system slide)
+        drawTopRow(0);
+        var step = (a.phase === 'sys') ? 0 : (t < 0.34 ? 1 : (t < 0.68 ? 2 : 3));
+        drawBigTime(clk.time, { mode: 'colon_focus', step: step });
+        drawPageBand(state.page, {});
+        drawBottomDeck(state.page, clk, {});
+      } else if (sid === 6) {
+        // Scheme 6: Dot-Grid Micro-Roll (3 grid rows up)
+        drawTopRow(0);
+        drawBigTime(clk.time, { mode: 'micro_roll', t: (a.phase === 'sys') ? 0 : t });
+        drawPageBand(state.page, {});
+        drawBottomDeck(state.page, clk, {});
+      }
+      ctx.restore();
+      return;
+    }
+
+    // === Scenario A: In-watchface subpage -> Return to DATE home ===
+    drawTopRow(0);
+    drawBigTime(clk.time, {});
+
+    if (sid === 1) {
+      // Slide frame + bottom 7-row scan
+      var slideT = Math.min(1, t / 0.55);
+      drawPageBand(0, { slideFrom: a.fromPage, slideT: slideT });
+      var rowT = Math.max(0, Math.min(1, (t - 0.32) / 0.68));
+      drawDatePage(clk, { maxRow: Math.round(easeOutQuad(rowT) * 7) });
+    } else if (sid === 2) {
+      drawPageBand(0, {});
+      drawDatePage(clk, { lockStage: Math.min(4, Math.max(1, Math.ceil(t * 4))) });
+    } else if (sid === 3) {
+      var ep3 = easeOutQuad(t);
+      drawPageBand(0, { pulseFrame: (t < 0.35) });
+      drawDatePage(clk, { dy: Math.round(6 * (1 - ep3)) });
+    } else if (sid === 4) {
+      drawPageBand(0, {});
+      drawDatePage(clk, {});
+      var sy = Math.round(150 + t * 78);
+      if (sy < 228) {
+        ctx.fillStyle = bgColor();
+        ctx.fillRect(0, sy, 200, 228 - sy);
+        ctx.fillStyle = fgColor();
+        ctx.fillRect(8, sy - 1, 184, 2);
+      }
+    } else if (sid === 5) {
+      drawPageBand(0, {});
+      var cStep = (t < 0.25) ? 1 : (t < 0.55 ? 2 : (t < 0.85 ? 4 : 99));
+      drawDatePage(clk, { centerStep: cStep });
+    } else if (sid === 6) {
+      drawPageBand(0, {});
+      var rOff = Math.round((1 - easeOutQuad(t)) * 2);
+      drawDatePage(clk, { rowOff: rOff });
+    }
+    ctx.restore();
+  }
+
+  function setStatus(cls, badgeText, infoText, pct) {
+    var b = document.getElementById('phaseBadge');
+    b.className = 'phase-badge ' + cls;
+    b.textContent = badgeText;
+    document.getElementById('frameInfo').textContent = infoText;
+    document.getElementById('progFill').style.width = Math.max(0, Math.min(100, pct)) + '%';
+  }
+
+  function renderSteady() {
+    if (state.scene === 'appmenu' && state.inAppMenu) {
+      drawAppMenuScreen(0);
+      setStatus('', 'App 菜单页（等待按 Back）', '点击「返回表盘」或任意方案播放', 0);
+    } else {
+      renderWatchface(0, { phase: 'steady' });
+      var label = state.scene === 'inface'
+        ? ('表盘稳态 · 当前底页：' + PAGE_LABELS[state.page])
+        : '表盘稳态（待机，零常驻动画）';
+      setStatus('done', label, 'Frame 0 / 0 · 稳态', 100);
+    }
+  }
+
+  // === Stepped Frame Animation Runner (faithful to Pebble ~30fps / discrete frames) ===
+  function stopAnim() {
+    if (state.anim && state.anim.raf) cancelAnimationFrame(state.anim.raf);
+    state.anim = null;
+  }
+
+  function getScheme(id) {
+    for (var i = 0; i < SCHEMES.length; i++) if (SCHEMES[i].id === id) return SCHEMES[i];
+    return SCHEMES[0];
+  }
+
+  function playAnimation(schemeId, sceneMode) {
+    stopAnim();
+    var sch = getScheme(schemeId);
+    var slowFactor = state.slow ? (1 / 0.35) : 1;
+    var sysDur = (sceneMode === 'appmenu') ? (180 * slowFactor) : 0;
+    var animDur = sch.durationMs * slowFactor;
+    var totalFrames = sch.frames;
+    var fromPage = state.sourcePage;
+
+    state.inAppMenu = false;
+    state.page = 0; // Target home page DATE (0)
+
+    var startTs = performance.now();
+    var animObj = { raf: null };
+    state.anim = animObj;
+
+    function tick(now) {
+      if (state.anim !== animObj) return;
+      var elapsed = now - startTs;
+
+      if (elapsed < sysDur) {
+        // Phase 1: Simulated Pebble OS native window transition (menu slides right, watch slides in from left)
+        var st = elapsed / sysDur;
+        var ep = easeOutQuad(st);
+        var shift = Math.round(ep * 200);
+        // Render watchface sliding in with its pre-positioned intro start frame (zero double-flash!)
+        renderWatchface(shift - 200, {
+          phase: 'sys',
+          scene: 'appmenu',
+          schemeId: schemeId,
+          t: 0
+        });
+        drawAppMenuScreen(shift);
+        setStatus(
+          'sys',
+          '系统窗口切入过渡中（近似模拟）',
+          Math.round(elapsed / slowFactor) + 'ms / 180ms · 等待 did_focus(true)',
+          Math.round(st * 30)
+        );
+        animObj.raf = requestAnimationFrame(tick);
+        return;
+      }
+
+      var animElapsed = elapsed - sysDur;
+      if (animElapsed < animDur) {
+        var rawT = animElapsed / animDur;
+        // Quantize to discrete Pebble frame steps so user sees authentic frame cadence!
+        var frameIdx = Math.min(totalFrames, Math.floor(rawT * totalFrames) + 1);
+        var steppedT = frameIdx / totalFrames;
+        renderWatchface(0, {
+          phase: 'run',
+          scene: sceneMode,
+          schemeId: schemeId,
+          fromPage: fromPage,
+          t: steppedT
+        });
+        var tag = (sceneMode === 'appmenu')
+          ? 'did_focus(true) 接棒 · 播放方案 ' + schemeId
+          : '返回主页 DATE · 播放方案 ' + schemeId;
+        setStatus(
+          'run',
+          tag,
+          'Frame ' + frameIdx + ' / ' + totalFrames + ' · ' + Math.round(animElapsed / slowFactor) + 'ms / ' + sch.durationMs + 'ms',
+          (sceneMode === 'appmenu' ? 30 + steppedT * 70 : steppedT * 100)
+        );
+        animObj.raf = requestAnimationFrame(tick);
+        return;
+      }
+
+      // Done -> steady state
+      state.anim = null;
+      renderWatchface(0, { phase: 'steady' });
+      setStatus(
+        'done',
+        '完成 · 方案 ' + schemeId + '（已锁入稳态）',
+        '共 ' + totalFrames + ' 帧 · ' + sch.durationMs + 'ms' + (state.slow ? '（已 0.35× 慢放）' : ''),
+        100
+      );
+    }
+
+    animObj.raf = requestAnimationFrame(tick);
+  }
+
+  // === UI Wiring ===
+  function updateSpecCard() {
+    var sch = getScheme(state.schemeId);
+    document.getElementById('specTitle').textContent = sch.name + '（' + sch.en + '）';
+    var note = (state.scene === 'appmenu') ? sch.approxAppMenu : sch.approxInFace;
+    document.getElementById('specTags').innerHTML =
+      '<span class="tag">' + sch.rank + '</span>' +
+      '<span class="tag">' + sch.stars + '</span>' +
+      '<span class="tag">时长 ' + sch.durationMs + 'ms · ' + sch.frames + ' 帧</span>' +
+      '<span class="tag approx">含近似模拟项</span>';
+    document.getElementById('specDesc').innerHTML =
+      '<strong>效果与理由：</strong>' + sch.desc + ' <em>（' + sch.reason + '）</em>';
+    document.getElementById('specNote').innerHTML =
+      '<strong>当前场景模拟说明：</strong>' + note;
+  }
+
+  function renderSchemeButtons() {
+    var box = document.getElementById('schemeList');
+    box.innerHTML = '';
+    SCHEMES.forEach(function(sch) {
+      var btn = document.createElement('button');
+      btn.className = 'scheme-btn' + (sch.id === state.schemeId ? ' active' : '');
+      btn.innerHTML =
+        '<div class="scheme-top"><span>' + sch.name + '</span><span class="stars">' + sch.stars + '</span></div>' +
+        '<div class="scheme-meta">' + sch.durationMs + 'ms · ' + sch.frames + ' 帧 · ' + sch.rank + '</div>';
+      btn.onclick = function() {
+        state.schemeId = sch.id;
+        renderSchemeButtons();
+        updateSpecCard();
+        if (state.scene === 'appmenu') {
+          playAnimation(sch.id, 'appmenu');
+        } else {
+          playAnimation(sch.id, 'inface');
+        }
+      };
+      box.appendChild(btn);
+    });
+  }
+
+  window.setTheme = function(t) {
+    state.theme = t;
+    document.getElementById('btnThemeLcd').classList.toggle('active', t === 1);
+    document.getElementById('btnThemeDark').classList.toggle('active', t === 0);
+    if (!state.anim) renderSteady();
+  };
+
+  window.toggleAccent = function() {
+    state.accent = !state.accent;
+    var b = document.getElementById('btnAccent');
+    b.classList.toggle('active', state.accent);
+    b.textContent = '彩色点缀：' + (state.accent ? '开' : '关');
+    if (!state.anim) renderSteady();
+  };
+
+  window.toggleSlow = function() {
+    state.slow = !state.slow;
+    var b = document.getElementById('btnSlow');
+    b.classList.toggle('active', state.slow);
+    b.textContent = '慢放 0.35×：' + (state.slow ? '开' : '关');
+  };
+
+  window.setScene = function(sc) {
+    stopAnim();
+    state.scene = sc;
+    document.getElementById('tabAppMenu').classList.toggle('active', sc === 'appmenu');
+    document.getElementById('tabInFace').classList.toggle('active', sc === 'inface');
+    document.getElementById('ctrlAppMenu').style.display = (sc === 'appmenu') ? 'flex' : 'none';
+    document.getElementById('ctrlInFace').style.display = (sc === 'inface') ? 'flex' : 'none';
+    if (sc === 'appmenu') {
+      state.inAppMenu = true;
+      state.page = 0;
+    } else {
+      state.inAppMenu = false;
+      state.page = state.sourcePage;
+    }
+    updateSpecCard();
+    renderSteady();
+  };
+
+  window.openAppMenu = function() {
+    stopAnim();
+    state.scene = 'appmenu';
+    state.inAppMenu = true;
+    renderSteady();
+  };
+
+  window.triggerAppMenuReturn = function() {
+    playAnimation(state.schemeId, 'appmenu');
+  };
+
+  window.selectSourcePage = function(p) {
+    stopAnim();
+    state.sourcePage = p;
+    state.page = p;
+    document.getElementById('pgWeather').classList.toggle('active', p === 1);
+    document.getElementById('pgTrend').classList.toggle('active', p === 2);
+    document.getElementById('pgFit').classList.toggle('active', p === 3);
+    renderSteady();
+  };
+
+  window.triggerInFaceReturn = function() {
+    playAnimation(state.schemeId, 'inface');
+  };
+
+  // Init
+  renderSchemeButtons();
+  updateSpecCard();
+  state.inAppMenu = true;
+  renderSteady();
+})();
+</script>
+</body>
+</html>

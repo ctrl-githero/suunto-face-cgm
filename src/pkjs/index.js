@@ -13,6 +13,11 @@ var I18N = {
       label: '彩色点缀',
       description: '开启后为趋势图填充、趋势极值、状态图标、进度条与告警添加克制仪器配色，默认纯黑白'
     },
+    IntroAnim: {
+      label: '入场动画',
+      description: '仅在从系统菜单返回表盘时播放一次，不影响表盘内切页与走时',
+      options: ['关', '卷落', '凝聚', '冒号展开', '段码点亮', '错峰汇聚']
+    },
     TimeFmt: {
       label: '时间制式',
       options: ['24 小时制', '12 小时制（AM / PM）']
@@ -88,6 +93,11 @@ var I18N = {
     ColorAccents: {
       label: 'Color Accents',
       description: 'Adds subtle instrument colors to trend area fill, trend markers, icons, progress bar, and alerts; monochrome by default.'
+    },
+    IntroAnim: {
+      label: 'Intro Animation',
+      description: 'Plays once when returning to the watchface from the system menu; does not affect in-face page switches.',
+      options: ['Off', 'Cascade', 'Lock-In', 'Colon Focus', 'Segment Build', 'Zone Stagger']
     },
     TimeFmt: {
       label: 'Time Format',
@@ -196,6 +206,21 @@ var clayConfig = [
     defaultValue: false,
     label: '彩色点缀',
     description: '开启后为趋势图填充、趋势极值、状态图标、进度条与告警添加克制仪器配色，默认纯黑白'
+  },
+  {
+    type: 'select',
+    messageKey: 'IntroAnim',
+    defaultValue: '1',
+    label: '入场动画',
+    description: '仅在从系统菜单返回表盘时播放一次，不影响表盘内切页与走时',
+    options: [
+      { label: '关', value: '0' },
+      { label: '卷落', value: '1' },
+      { label: '凝聚', value: '2' },
+      { label: '冒号展开', value: '3' },
+      { label: '段码点亮', value: '4' },
+      { label: '错峰汇聚', value: '5' }
+    ]
   },
   {
     type: 'radiogroup',
