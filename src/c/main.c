@@ -55,11 +55,8 @@ enum { WX_STYLE_SOLID = 0, WX_STYLE_SWISS = 1, WX_STYLE_COUNT };
 enum { PAGE_DATE, PAGE_WEATHER, PAGE_TREND, PAGE_FIT, PAGE_COUNT };
 enum {
   INTRO_ANIM_OFF = 0,
-  INTRO_ANIM_CASCADE = 1,
-  INTRO_ANIM_LOCK = 2,
-  INTRO_ANIM_COLON = 3,
-  INTRO_ANIM_SEG = 4,
-  INTRO_ANIM_STAGGER = 5,
+  INTRO_ANIM_CONVERGE = 1, // Dot Converge (default)
+  INTRO_ANIM_SEGMENT = 2,  // Segment Light-Up
   INTRO_ANIM_COUNT
 };
 enum {
@@ -135,10 +132,9 @@ static int s_time_fmt = TFMT_24H;
 static int s_wx_icon = WX_STYLE_SWISS;
 static int s_show_alarm = 0;
 static int s_color_accents = 0;
-static int s_intro_anim = INTRO_ANIM_CASCADE;
+static int s_intro_anim = INTRO_ANIM_CONVERGE;
 static int s_intro_state = INTRO_STATE_DONE;
 static int s_intro_prog = 1000;
-static int s_intro_last_step = -1;
 static AppTimer *s_intro_fallback_timer = NULL;
 static bool s_focus_subscribed = false;
 static int s_tap_mode = TAP_SINGLE;
@@ -200,127 +196,148 @@ static int dot_string_cells(const char *str, int gap) {
   return cells;
 }
 
-// 7-segment row grouping for INTRO_ANIM_SEG:
-// 0 = top bar, 1 = upper verticals, 2 = middle bar, 3 = lower verticals, 4 = bottom bar.
-static int seg_stage_for_row(const DotGlyph *g, int r) {
-  if (r <= 1) return (g->width == 6 && g->rows[r] != 63) ? 1 : 0;
-  if (r <= 5) return 1;
-  if (r <= 7) return 2;
-  if (r <= 11) return 3;
-  return (g->rows[r] == 3) ? 3 : 4;
+// Maps a dot (r, c) inside a big dot glyph to a fixed 7-segment ID:
+//   0 = a (top bar), 1 = f (upper-left), 2 = b (upper-right),
+//   3 = g (middle bar), 4 = e (lower-left), 5 = c (lower-right), 6 = d (bottom bar).
+static int glyph_dot_segment(const DotGlyph *g, int r, int c) {
+  int half = g->width / 2;
+  bool is_left = (c < half);
+  if (r <= 1) {
+    if (g->width == 6 && g->rows[r] != 63) {
+      return is_left ? 1 : 2;
+    }
+    if (g->width == 4 && !is_left) {
+      return 2;
+    }
+    return 0;
+  }
+  if (r <= 5) {
+    return is_left ? 1 : 2;
+  }
+  if (r <= 7) {
+    if ((g->width == 6 && g->rows[r] == 63) || (g->width == 4 && g->rows[r] == 15)) {
+      return 3;
+    }
+    if (r == 6) return is_left ? 1 : 2;
+    return is_left ? 4 : 5;
+  }
+  if (r <= 11) {
+    return is_left ? 4 : 5;
+  }
+  if (g->width == 6 && g->rows[r] == 63) {
+    return 6;
+  }
+  return is_left ? 4 : 5;
 }
 
-// Returns discrete visual stage for stepped intro effects, or -1 for continuous effects.
-static int intro_discrete_step(int anim, int prog) {
-  if (anim == INTRO_ANIM_LOCK) {
-    if (prog < 333) return 1;
-    if (prog < 666) return 2;
-    if (prog < 1000) return 3;
-    return 4;
-  }
-  if (anim == INTRO_ANIM_COLON) {
-    bool has_ampm = (s_mid == MID_TIME && s_time_fmt == TFMT_12H);
-    if (has_ampm) {
-      if (prog < 333) return 1;
-      if (prog < 666) return 2;
-      if (prog < 1000) return 3;
-      return 4;
+static uint8_t glyph_present_segments(const DotGlyph *g) {
+  uint8_t mask = 0;
+  for (int r = 0; r < GLYPH_ROWS; r++) {
+    uint16_t bits = g->rows[r];
+    if (!bits) continue;
+    for (int c = 0; c < g->width; c++) {
+      if (bits & (1 << (g->width - 1 - c))) {
+        mask |= (uint8_t)(1 << glyph_dot_segment(g, r, c));
+      }
     }
-    if (prog < 500) return 1;
-    if (prog < 1000) return 2;
-    return 3;
   }
-  if (anim == INTRO_ANIM_SEG) {
-    if (prog < 250) return 0;
-    if (prog < 500) return 1;
-    if (prog < 750) return 2;
-    if (prog < 1000) return 3;
-    return 4;
+  return mask;
+}
+
+static uint8_t first_n_segments_mask(uint8_t present_mask, int n) {
+  uint8_t out = 0;
+  int taken = 0;
+  for (int seg = 0; seg < 7 && taken < n; seg++) {
+    if (present_mask & (1 << seg)) {
+      out |= (uint8_t)(1 << seg);
+      taken++;
+    }
   }
-  return -1;
+  return out;
 }
 
 // Draws a dot string; the `hide` character (e.g. ':' for a blinking
 // colon) still advances the pen but is not drawn, so layout is stable.
-// During return-from-menu intro animations, applies per-effect dot/row gating
-// strictly inside glyph strokes without altering character positions.
+// During return-from-menu intro animations, gates dots strictly inside glyph
+// strokes without changing character coordinates:
+//   - INTRO_ANIM_CONVERGE: sweeps left-to-right column-by-column across total_cols.
+//   - INTRO_ANIM_SEGMENT: lights digits left-to-right, segment-by-segment (colon in place).
 static void draw_dot_string(GContext *ctx, const char *str, int x, int y,
-                            int pitch, int dot, int gap, char hide) {
+                            int pitch, int dot, int gap, char hide,
+                            int total_cols) {
   int len = (int)strlen(str);
   bool intro_active = (s_intro_state != INTRO_STATE_DONE &&
                        s_intro_anim > INTRO_ANIM_OFF &&
                        s_intro_anim < INTRO_ANIM_COUNT);
-  int pivot = len / 2;
-  if (intro_active && s_intro_anim == INTRO_ANIM_COLON) {
-    for (int i = 0; i < len; i++) {
-      if (str[i] == ':') { pivot = i; break; }
+
+  int col_limit = total_cols;
+  if (intro_active && s_intro_anim == INTRO_ANIM_CONVERGE) {
+    if (s_intro_state == INTRO_STATE_PENDING) {
+      col_limit = 0;
+    } else if (total_cols > 1) {
+      col_limit = 1 + (s_intro_prog * (total_cols - 1)) / 1000;
+    } else {
+      col_limit = total_cols;
     }
   }
-  int cascade_step = (len > 1) ? (500 / (len - 1)) : 0;
-  if (cascade_step > 125) cascade_step = 125;
 
+  int n_digits = 0;
+  if (intro_active && s_intro_anim == INTRO_ANIM_SEGMENT) {
+    for (int i = 0; i < len; i++) {
+      if (str[i] != ':') n_digits++;
+    }
+    if (n_digits < 1) n_digits = 1;
+  }
+  int seg_digit_dur = (n_digits <= 1) ? 1000 : 460;
+  int seg_stagger = (n_digits <= 1) ? 0 : (1000 - seg_digit_dur) / (n_digits - 1);
+
+  int cur_col = 0;
+  int d_idx = 0;
   for (int idx = 0; idx < len; idx++) {
     char ch = str[idx];
     const DotGlyph *g = dot_glyph_for(ch);
     bool draw_char = (ch != hide);
-    int max_r = GLYPH_ROWS;
-    int lock_stage = 4;
-    int seg_max = 4;
+    uint8_t seg_mask = 0x7F;
 
-    if (draw_char && intro_active) {
-      switch (s_intro_anim) {
-        case INTRO_ANIM_CASCADE:
-          if (s_intro_state == INTRO_STATE_PENDING) {
+    if (draw_char && intro_active && s_intro_anim == INTRO_ANIM_SEGMENT) {
+      if (ch != ':') {
+        if (s_intro_state == INTRO_STATE_PENDING) {
+          draw_char = false;
+        } else {
+          int start_p = d_idx * seg_stagger;
+          int end_p = (d_idx == n_digits - 1) ? 1000 : (start_p + seg_digit_dur);
+          if (s_intro_prog < start_p || (d_idx > 0 && s_intro_prog == start_p)) {
             draw_char = false;
-          } else {
-            int start_p = idx * cascade_step;
-            const int dur_p = 420;
-            if (s_intro_prog < start_p || (idx > 0 && s_intro_prog == start_p)) {
-              draw_char = false;
-            } else if (s_intro_prog < start_p + dur_p) {
-              max_r = ((s_intro_prog - start_p) * GLYPH_ROWS) / dur_p + 1;
-              if (max_r > GLYPH_ROWS) max_r = GLYPH_ROWS;
+          } else if (s_intro_prog < end_p) {
+            uint8_t present = glyph_present_segments(g);
+            int seg_count = 0;
+            for (int s = 0; s < 7; s++) {
+              if (present & (1 << s)) seg_count++;
+            }
+            if (seg_count > 0) {
+              int local_p = ((s_intro_prog - start_p) * 1000) / (end_p - start_p);
+              int lit_count = 1 + (local_p * seg_count) / 1000;
+              if (lit_count > seg_count) lit_count = seg_count;
+              seg_mask = first_n_segments_mask(present, lit_count);
             }
           }
-          break;
-        case INTRO_ANIM_LOCK:
-          if (s_intro_state == INTRO_STATE_PENDING) {
-            draw_char = false;
-          } else {
-            lock_stage = intro_discrete_step(INTRO_ANIM_LOCK, s_intro_prog);
-          }
-          break;
-        case INTRO_ANIM_COLON: {
-          int dist = idx - pivot;
-          if (dist < 0) dist = -dist;
-          int allow = (s_intro_state == INTRO_STATE_PENDING)
-              ? 0
-              : intro_discrete_step(INTRO_ANIM_COLON, s_intro_prog);
-          if (dist > allow) draw_char = false;
-          break;
         }
-        case INTRO_ANIM_SEG:
-          if (ch != ':') {
-            if (s_intro_state == INTRO_STATE_PENDING) {
-              draw_char = false;
-            } else {
-              seg_max = intro_discrete_step(INTRO_ANIM_SEG, s_intro_prog);
-            }
-          }
-          break;
-        case INTRO_ANIM_STAGGER:
-        default:
-          break;
       }
     }
+    if (ch != ':') d_idx++;
 
     if (draw_char) {
-      for (int r = 0; r < max_r; r++) {
-        if (seg_max < 4 && seg_stage_for_row(g, r) > seg_max) continue;
+      for (int r = 0; r < GLYPH_ROWS; r++) {
         uint16_t bits = g->rows[r];
+        if (!bits) continue;
         for (int c = 0; c < g->width; c++) {
           if (bits & (1 << (g->width - 1 - c))) {
-            if (lock_stage < 4 && (((c * 7 + r * 13 + idx * 5) & 3) >= lock_stage)) {
+            if (intro_active && s_intro_anim == INTRO_ANIM_CONVERGE &&
+                (cur_col + c) >= col_limit) {
+              continue;
+            }
+            if (seg_mask != 0x7F &&
+                !(seg_mask & (1 << glyph_dot_segment(g, r, c)))) {
               continue;
             }
             graphics_fill_rect(ctx,
@@ -330,6 +347,7 @@ static void draw_dot_string(GContext *ctx, const char *str, int x, int y,
       }
     }
     x += (g->width + gap) * pitch;
+    cur_col += g->width + gap;
   }
 }
 
@@ -565,7 +583,7 @@ static void draw_4col_cell(GContext *ctx, int col, int y_label, int y_val,
 #endif
 }
 
-static void draw_bottom_waiting(GContext *ctx, const char *title, const char *sub, int dy) {
+static void draw_bottom_waiting(GContext *ctx, const char *title, const char *sub) {
   bool bt = connection_service_peek_pebble_app_connection();
   GColor bt_col = (!bt && s_color_accents)
       ? (s_style == 1 ? GColorDarkCandyAppleRed : GColorSunsetOrange)
@@ -573,33 +591,33 @@ static void draw_bottom_waiting(GContext *ctx, const char *title, const char *su
 #ifdef PBL_ROUND
   graphics_draw_text(ctx, title,
                      fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                     GRect(34, 179 + dy, 192, 24), GTextOverflowModeFill,
+                     GRect(34, 179, 192, 24), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
   graphics_draw_text(ctx, sub,
                      fonts_get_system_font(FONT_KEY_GOTHIC_14),
-                     GRect(34, 203 + dy, 192, 18), GTextOverflowModeFill,
+                     GRect(34, 203, 192, 18), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
-  graphics_draw_line(ctx, GPoint(58, 222 + dy), GPoint(202, 222 + dy));
+  graphics_draw_line(ctx, GPoint(58, 222), GPoint(202, 222));
   graphics_context_set_text_color(ctx, bt_col);
   graphics_draw_text(ctx, bt ? "BT CONNECTED" : "BT DISCONNECTED",
                      fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
-                     GRect(34, 225 + dy, 192, 18), GTextOverflowModeFill,
+                     GRect(34, 225, 192, 18), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
   graphics_context_set_text_color(ctx, fg_color());
 #else
   graphics_draw_text(ctx, title,
                      fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                     GRect(4, 158 + dy, 192, 24), GTextOverflowModeFill,
+                     GRect(4, 158, 192, 24), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
   graphics_draw_text(ctx, sub,
                      fonts_get_system_font(FONT_KEY_GOTHIC_14),
-                     GRect(4, 184 + dy, 192, 18), GTextOverflowModeFill,
+                     GRect(4, 184, 192, 18), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
-  graphics_draw_line(ctx, GPoint(28, 204 + dy), GPoint(172, 204 + dy));
+  graphics_draw_line(ctx, GPoint(28, 204), GPoint(172, 204));
   graphics_context_set_text_color(ctx, bt_col);
   graphics_draw_text(ctx, bt ? "BT CONNECTED" : "BT DISCONNECTED",
                      fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
-                     GRect(4, 208 + dy, 192, 18), GTextOverflowModeFill,
+                     GRect(4, 208, 192, 18), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
   graphics_context_set_text_color(ctx, fg_color());
 #endif
@@ -629,30 +647,8 @@ static int suunto_glyph_cols(char ch) {
 }
 
 static void fill_grid_dots(GContext *ctx, int x, int y, int c0, int r0, int cols, int rows) {
-  int max_r = 7;
-  int lock_stage = 4;
-  if (s_intro_state != INTRO_STATE_DONE) {
-    if (s_intro_anim == INTRO_ANIM_CASCADE) {
-      if (s_intro_state == INTRO_STATE_PENDING || s_intro_prog <= 320) {
-        return;
-      } else if (s_intro_prog < 960) {
-        max_r = ((s_intro_prog - 320) * 7) / 640 + 1;
-        if (max_r > 7) max_r = 7;
-      }
-    } else if (s_intro_anim == INTRO_ANIM_LOCK) {
-      if (s_intro_state == INTRO_STATE_PENDING) {
-        return;
-      }
-      lock_stage = intro_discrete_step(INTRO_ANIM_LOCK, s_intro_prog);
-    }
-  }
-  int col_base = x / D_PITCH;
   for (int r = r0; r < r0 + rows; r++) {
-    if (r >= max_r) continue;
     for (int c = c0; c < c0 + cols; c++) {
-      if (lock_stage < 4 && ((((col_base + c) * 7 + r * 13) & 3) >= lock_stage)) {
-        continue;
-      }
       graphics_fill_rect(ctx, GRect(x + c * D_PITCH, y + r * D_PITCH, D_DOT, D_DOT),
                          0, GCornerNone);
     }
@@ -838,7 +834,7 @@ static void draw_suunto_str(GContext *ctx, const char *str, int x, int y, int ga
   }
 }
 
-static void draw_page_date(GContext *ctx, struct tm *t, int dy) {
+static void draw_page_date(GContext *ctx, struct tm *t) {
   // Suunto Core lower-panel date: Title-Case weekday (Sun..Sat) and numeric
   // date in 1-dot-thick pitch-5 dot-matrix (~34 px tall).
   static const char *WD[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
@@ -877,10 +873,10 @@ static void draw_page_date(GContext *ctx, struct tm *t, int dy) {
   if (x < 4) x = 4;
 
 #ifdef PBL_ROUND
-  const int y = 185 + dy;
+  const int y = 185;
 #else
   // Vertically centered in y = 150..228 -> y = 172..206 (34 px tall).
-  const int y = 172 + dy;
+  const int y = 172;
 #endif
   int wx = wd_first ? x : (x + date_w + mid_gap);
   int dx = wd_first ? (x + wd_w + mid_gap) : x;
@@ -888,9 +884,9 @@ static void draw_page_date(GContext *ctx, struct tm *t, int dy) {
   draw_suunto_str(ctx, date_str, dx, y, ch_gap);
 }
 
-static void draw_page_weather(GContext *ctx, int dy) {
+static void draw_page_weather(GContext *ctx) {
   if (!s_temp_valid) {
-    draw_bottom_waiting(ctx, "NO WEATHER", "WAITING FOR PHONE", dy);
+    draw_bottom_waiting(ctx, "NO WEATHER", "WAITING FOR PHONE");
     return;
   }
   char temp_str[12], hl[16], left[16], right[16];
@@ -913,29 +909,29 @@ static void draw_page_weather(GContext *ctx, int dy) {
   GFont f28b = fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD);
   GFont f18b = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
 #ifdef PBL_ROUND
-  draw_wx_icon(ctx, s_wcode, 62, 192 + dy);
-  graphics_draw_text(ctx, temp_str, f28b, GRect(86, 175 + dy, 68, 34),
+  draw_wx_icon(ctx, s_wcode, 62, 192);
+  graphics_draw_text(ctx, temp_str, f28b, GRect(86, 175, 68, 34),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-  graphics_draw_text(ctx, hl, f18b, GRect(152, 182 + dy, 74, 22),
+  graphics_draw_text(ctx, hl, f18b, GRect(152, 182, 74, 22),
                      GTextOverflowModeFill, GTextAlignmentRight, NULL);
-  graphics_draw_line(ctx, GPoint(46, 212 + dy), GPoint(214, 212 + dy));
-  graphics_draw_line(ctx, GPoint(130, 217 + dy), GPoint(130, 232 + dy));
+  graphics_draw_line(ctx, GPoint(46, 212), GPoint(214, 212));
+  graphics_draw_line(ctx, GPoint(130, 217), GPoint(130, 232));
   GFont f14b = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
-  graphics_draw_text(ctx, left, f14b, GRect(52, 216 + dy, 76, 18),
+  graphics_draw_text(ctx, left, f14b, GRect(52, 216, 76, 18),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-  graphics_draw_text(ctx, right, f14b, GRect(132, 216 + dy, 76, 18),
+  graphics_draw_text(ctx, right, f14b, GRect(132, 216, 76, 18),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 #else
-  draw_wx_icon(ctx, s_wcode, 32, 173 + dy);
-  graphics_draw_text(ctx, temp_str, f28b, GRect(56, 154 + dy, 68, 34),
+  draw_wx_icon(ctx, s_wcode, 32, 173);
+  graphics_draw_text(ctx, temp_str, f28b, GRect(56, 154, 68, 34),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-  graphics_draw_text(ctx, hl, f18b, GRect(122, 161 + dy, 74, 22),
+  graphics_draw_text(ctx, hl, f18b, GRect(122, 161, 74, 22),
                      GTextOverflowModeFill, GTextAlignmentRight, NULL);
-  graphics_draw_line(ctx, GPoint(10, 195 + dy), GPoint(190, 195 + dy));
-  graphics_draw_line(ctx, GPoint(100, 202 + dy), GPoint(100, 220 + dy));
-  graphics_draw_text(ctx, left, f18b, GRect(4, 199 + dy, 94, 22),
+  graphics_draw_line(ctx, GPoint(10, 195), GPoint(190, 195));
+  graphics_draw_line(ctx, GPoint(100, 202), GPoint(100, 220));
+  graphics_draw_text(ctx, left, f18b, GRect(4, 199, 94, 22),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-  graphics_draw_text(ctx, right, f18b, GRect(102, 199 + dy, 94, 22),
+  graphics_draw_text(ctx, right, f18b, GRect(102, 199, 94, 22),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 #endif
 }
@@ -944,9 +940,9 @@ static time_t current_hour_epoch(time_t now, const struct tm *t) {
   return now - (time_t)(t->tm_min * 60 + t->tm_sec);
 }
 
-static void draw_page_trend(GContext *ctx, time_t now, struct tm *t, int dy) {
+static void draw_page_trend(GContext *ctx, time_t now, struct tm *t) {
   if (s_trend_n < 2) {
-    draw_bottom_waiting(ctx, "NO TREND", "12H FORECAST PENDING", dy);
+    draw_bottom_waiting(ctx, "NO TREND", "12H FORECAST PENDING");
     return;
   }
   int shift = 0;
@@ -961,7 +957,7 @@ static void draw_page_trend(GContext *ctx, time_t now, struct tm *t, int dy) {
   if (shift < 0) shift = 0;
   int rem = s_trend_n - shift;
   if (rem < 2) {
-    draw_bottom_waiting(ctx, "TREND STALE", "WAITING FOR UPDATE", dy);
+    draw_bottom_waiting(ctx, "TREND STALE", "WAITING FOR UPDATE");
     return;
   }
 
@@ -982,25 +978,25 @@ static void draw_page_trend(GContext *ctx, time_t now, struct tm *t, int dy) {
   else snprintf(left, sizeof(left), "%dH %d°", rem, delta);
   snprintf(right, sizeof(right), "H %d°  L %d°", tmax, tmin);
 #ifdef PBL_ROUND
-  graphics_draw_text(ctx, left, f14b, GRect(38, 175 + dy, 76, 16),
+  graphics_draw_text(ctx, left, f14b, GRect(38, 175, 76, 16),
                      GTextOverflowModeFill, GTextAlignmentLeft, NULL);
-  graphics_draw_text(ctx, right, f14b, GRect(114, 175 + dy, 108, 16),
+  graphics_draw_text(ctx, right, f14b, GRect(114, 175, 108, 16),
                      GTextOverflowModeFill, GTextAlignmentRight, NULL);
-  const int x0 = 44, x1 = 216, y_top = 195 + dy, y_bot = 216 + dy;
-  const int base_x0 = 48, base_x1 = 212, base_y = 220 + dy;
+  const int x0 = 44, x1 = 216, y_top = 195, y_bot = 216;
+  const int base_x0 = 48, base_x1 = 212, base_y = 220;
   const int tick_x[4] = {62, 107, 153, 198};
   const int hx[4] = {58, 87, 133, 166};
-  const int hy = 221 + dy;
+  const int hy = 221;
 #else
-  graphics_draw_text(ctx, left, f14b, GRect(8, 153 + dy, 72, 16),
+  graphics_draw_text(ctx, left, f14b, GRect(8, 153, 72, 16),
                      GTextOverflowModeFill, GTextAlignmentLeft, NULL);
-  graphics_draw_text(ctx, right, f14b, GRect(80, 153 + dy, 112, 16),
+  graphics_draw_text(ctx, right, f14b, GRect(80, 153, 112, 16),
                      GTextOverflowModeFill, GTextAlignmentRight, NULL);
-  const int x0 = 8, x1 = 192, y_top = 175 + dy, y_bot = 205 + dy;
-  const int base_x0 = 8, base_x1 = 192, base_y = 211 + dy;
+  const int x0 = 8, x1 = 192, y_top = 175, y_bot = 205;
+  const int base_x0 = 8, base_x1 = 192, base_y = 211;
   const int tick_x[4] = {8, 69, 131, 192};
   const int hx[4] = {8, 49, 111, 156};
-  const int hy = 212 + dy;
+  const int hy = 212;
 #endif
 
   // Optional area fill under the trend polyline down to the baseline, drawn
@@ -1126,7 +1122,7 @@ static void format_alarm_time(char *buf, size_t size, time_t alarm_ts) {
   }
 }
 
-static void draw_page_fit(GContext *ctx, time_t now, int dy) {
+static void draw_page_fit(GContext *ctx, time_t now) {
   time_t today = time_start_of_today();
   bool has_steps = metric_available(HealthMetricStepCount, today, now);
   int steps = has_steps ? (int)health_service_sum(HealthMetricStepCount, today, now) : 0;
@@ -1168,92 +1164,92 @@ static void draw_page_fit(GContext *ctx, time_t now, int dy) {
   int y_label, y_val;
 #ifdef PBL_ROUND
   if (s_show_alarm) {
-    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 38, 177 + dy, 1, 1);
+    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 38, 177, 1, 1);
     graphics_draw_text(ctx, sbuf, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                       GRect(57, 171 + dy, 74, 22), GTextOverflowModeFill,
+                       GRect(57, 171, 74, 22), GTextOverflowModeFill,
                        GTextAlignmentLeft, NULL);
     graphics_draw_text(ctx, gbuf, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
-                       GRect(130, 174 + dy, 92, 16), GTextOverflowModeFill,
+                       GRect(130, 174, 92, 16), GTextOverflowModeFill,
                        GTextAlignmentRight, NULL);
-    draw_solid_bar(ctx, 42, 194 + dy, 176, 6, pct);
-    graphics_draw_line(ctx, GPoint(50, 203 + dy), GPoint(210, 203 + dy));
-    graphics_draw_line(ctx, GPoint(90, 206 + dy), GPoint(90, 229 + dy));
-    graphics_draw_line(ctx, GPoint(130, 206 + dy), GPoint(130, 229 + dy));
-    graphics_draw_line(ctx, GPoint(170, 206 + dy), GPoint(170, 229 + dy));
-    y_label = 204 + dy;
-    y_val = 216 + dy;
-    graphics_draw_line(ctx, GPoint(72, 232 + dy), GPoint(188, 232 + dy));
+    draw_solid_bar(ctx, 42, 194, 176, 6, pct);
+    graphics_draw_line(ctx, GPoint(50, 203), GPoint(210, 203));
+    graphics_draw_line(ctx, GPoint(90, 206), GPoint(90, 229));
+    graphics_draw_line(ctx, GPoint(130, 206), GPoint(130, 229));
+    graphics_draw_line(ctx, GPoint(170, 206), GPoint(170, 229));
+    y_label = 204;
+    y_val = 216;
+    graphics_draw_line(ctx, GPoint(72, 232), GPoint(188, 232));
     GFont af = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
     if (s_color_accents && has_alarm) {
       int aw = text_width(alarm_line, af);
       int dot_x = 130 - aw / 2 - 7;
       graphics_context_set_fill_color(
           ctx, s_style == 1 ? GColorWindsorTan : GColorChromeYellow);
-      graphics_fill_circle(ctx, GPoint(dot_x, 242 + dy), 3);
+      graphics_fill_circle(ctx, GPoint(dot_x, 242), 3);
       graphics_context_set_fill_color(ctx, fg_color());
     }
     graphics_draw_text(ctx, alarm_line, af,
-                       GRect(64, 233 + dy, 132, 16), GTextOverflowModeFill,
+                       GRect(64, 233, 132, 16), GTextOverflowModeFill,
                        GTextAlignmentCenter, NULL);
   } else {
-    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 38, 178 + dy, 1, 1);
+    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 38, 178, 1, 1);
     graphics_draw_text(ctx, sbuf, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                       GRect(57, 172 + dy, 74, 22), GTextOverflowModeFill,
+                       GRect(57, 172, 74, 22), GTextOverflowModeFill,
                        GTextAlignmentLeft, NULL);
     graphics_draw_text(ctx, gbuf, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
-                       GRect(130, 175 + dy, 92, 16), GTextOverflowModeFill,
+                       GRect(130, 175, 92, 16), GTextOverflowModeFill,
                        GTextAlignmentRight, NULL);
-    draw_solid_bar(ctx, 42, 196 + dy, 176, 6, pct);
-    graphics_draw_line(ctx, GPoint(50, 206 + dy), GPoint(210, 206 + dy));
-    graphics_draw_line(ctx, GPoint(90, 210 + dy), GPoint(90, 234 + dy));
-    graphics_draw_line(ctx, GPoint(130, 210 + dy), GPoint(130, 234 + dy));
-    graphics_draw_line(ctx, GPoint(170, 210 + dy), GPoint(170, 234 + dy));
-    y_label = 207 + dy;
-    y_val = 220 + dy;
+    draw_solid_bar(ctx, 42, 196, 176, 6, pct);
+    graphics_draw_line(ctx, GPoint(50, 206), GPoint(210, 206));
+    graphics_draw_line(ctx, GPoint(90, 210), GPoint(90, 234));
+    graphics_draw_line(ctx, GPoint(130, 210), GPoint(130, 234));
+    graphics_draw_line(ctx, GPoint(170, 210), GPoint(170, 234));
+    y_label = 207;
+    y_val = 220;
   }
 #else
   if (s_show_alarm) {
-    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 6, 155 + dy, 1, 1);
+    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 6, 155, 1, 1);
     graphics_draw_text(ctx, sbuf, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                       GRect(25, 149 + dy, 74, 22), GTextOverflowModeFill,
+                       GRect(25, 149, 74, 22), GTextOverflowModeFill,
                        GTextAlignmentLeft, NULL);
     graphics_draw_text(ctx, gbuf, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
-                       GRect(98, 152 + dy, 96, 16), GTextOverflowModeFill,
+                       GRect(98, 152, 96, 16), GTextOverflowModeFill,
                        GTextAlignmentRight, NULL);
-    draw_solid_bar(ctx, 6, 173 + dy, 188, 6, pct);
+    draw_solid_bar(ctx, 6, 173, 188, 6, pct);
     GFont af = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
     if (s_color_accents && has_alarm) {
       int aw = text_width(alarm_line, af);
       int dot_x = 100 - aw / 2 - 7;
       graphics_context_set_fill_color(
           ctx, s_style == 1 ? GColorWindsorTan : GColorChromeYellow);
-      graphics_fill_circle(ctx, GPoint(dot_x, 189 + dy), 3);
+      graphics_fill_circle(ctx, GPoint(dot_x, 189), 3);
       graphics_context_set_fill_color(ctx, fg_color());
     }
     graphics_draw_text(ctx, alarm_line, af,
-                       GRect(6, 180 + dy, 188, 16), GTextOverflowModeFill,
+                       GRect(6, 180, 188, 16), GTextOverflowModeFill,
                        GTextAlignmentCenter, NULL);
-    graphics_draw_line(ctx, GPoint(4, 197 + dy), GPoint(196, 197 + dy));
-    graphics_draw_line(ctx, GPoint(51, 200 + dy), GPoint(51, 225 + dy));
-    graphics_draw_line(ctx, GPoint(100, 200 + dy), GPoint(100, 225 + dy));
-    graphics_draw_line(ctx, GPoint(149, 200 + dy), GPoint(149, 225 + dy));
-    y_label = 197 + dy;
-    y_val = 210 + dy;
+    graphics_draw_line(ctx, GPoint(4, 197), GPoint(196, 197));
+    graphics_draw_line(ctx, GPoint(51, 200), GPoint(51, 225));
+    graphics_draw_line(ctx, GPoint(100, 200), GPoint(100, 225));
+    graphics_draw_line(ctx, GPoint(149, 200), GPoint(149, 225));
+    y_label = 197;
+    y_val = 210;
   } else {
-    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 6, 158 + dy, 1, 1);
+    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 6, 158, 1, 1);
     graphics_draw_text(ctx, sbuf, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                       GRect(25, 152 + dy, 74, 22), GTextOverflowModeFill,
+                       GRect(25, 152, 74, 22), GTextOverflowModeFill,
                        GTextAlignmentLeft, NULL);
     graphics_draw_text(ctx, gbuf, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
-                       GRect(98, 155 + dy, 96, 16), GTextOverflowModeFill,
+                       GRect(98, 155, 96, 16), GTextOverflowModeFill,
                        GTextAlignmentRight, NULL);
-    draw_solid_bar(ctx, 6, 179 + dy, 188, 6, pct);
-    graphics_draw_line(ctx, GPoint(4, 193 + dy), GPoint(196, 193 + dy));
-    graphics_draw_line(ctx, GPoint(51, 197 + dy), GPoint(51, 224 + dy));
-    graphics_draw_line(ctx, GPoint(100, 197 + dy), GPoint(100, 224 + dy));
-    graphics_draw_line(ctx, GPoint(149, 197 + dy), GPoint(149, 224 + dy));
-    y_label = 194 + dy;
-    y_val = 208 + dy;
+    draw_solid_bar(ctx, 6, 179, 188, 6, pct);
+    graphics_draw_line(ctx, GPoint(4, 193), GPoint(196, 193));
+    graphics_draw_line(ctx, GPoint(51, 197), GPoint(51, 224));
+    graphics_draw_line(ctx, GPoint(100, 197), GPoint(100, 224));
+    graphics_draw_line(ctx, GPoint(149, 197), GPoint(149, 224));
+    y_label = 194;
+    y_val = 208;
   }
 #endif
 
@@ -1313,13 +1309,10 @@ static void draw_page_fit(GContext *ctx, time_t now, int dy) {
 #define AMPM_H (AMPM_ROWS * AMPM_PITCH - 1)
 
 static void draw_ampm_pixmap(GContext *ctx, const char **map, int x, int y,
-                             int col_off, int max_r, int lock_stage) {
-  for (int r = 0; r < max_r; r++) {
+                             int base_col, int col_limit) {
+  for (int r = 0; r < AMPM_ROWS; r++) {
     for (int c = 0; map[r][c]; c++) {
-      if (map[r][c] == 'X') {
-        if (lock_stage < 4 && ((((c + col_off) * 7 + r * 13 + 31) & 3) >= lock_stage)) {
-          continue;
-        }
+      if (map[r][c] == 'X' && (base_col + c) < col_limit) {
         graphics_fill_rect(ctx,
             GRect(x + c * AMPM_PITCH, y + r * AMPM_PITCH, AMPM_DOT, AMPM_DOT),
             0, GCornerNone);
@@ -1328,7 +1321,8 @@ static void draw_ampm_pixmap(GContext *ctx, const char **map, int x, int y,
   }
 }
 
-static void draw_ampm_badge(GContext *ctx, bool is_pm, int x, int y, int mid_len) {
+static void draw_ampm_badge(GContext *ctx, bool is_pm, int x, int y,
+                            int digits_cols, int total_cols) {
   static const char *GLYPH_A[AMPM_ROWS] = {
     "XXX",
     "X.X",
@@ -1353,34 +1347,21 @@ static void draw_ampm_badge(GContext *ctx, bool is_pm, int x, int y, int mid_len
     "X...X",
     "X...X",
   };
-  int max_r = AMPM_ROWS;
-  int lock_stage = 4;
+  int col_limit = total_cols;
   if (s_intro_state != INTRO_STATE_DONE &&
       s_intro_anim > INTRO_ANIM_OFF && s_intro_anim < INTRO_ANIM_COUNT) {
-    if (s_intro_anim == INTRO_ANIM_CASCADE) {
+    if (s_intro_anim == INTRO_ANIM_CONVERGE) {
       if (s_intro_state == INTRO_STATE_PENDING) return;
-      int step = (mid_len > 1) ? (500 / (mid_len - 1)) : 0;
-      if (step > 125) step = 125;
-      int start_p = (mid_len > 0 ? mid_len - 1 : 0) * step + 180;
-      const int dur_p = 260;
-      if (s_intro_prog <= start_p) return;
-      if (s_intro_prog < start_p + dur_p) {
-        max_r = ((s_intro_prog - start_p) * AMPM_ROWS) / dur_p + 1;
-        if (max_r > AMPM_ROWS) max_r = AMPM_ROWS;
-      }
-    } else if (s_intro_anim == INTRO_ANIM_LOCK) {
-      if (s_intro_state == INTRO_STATE_PENDING) return;
-      lock_stage = intro_discrete_step(INTRO_ANIM_LOCK, s_intro_prog);
-    } else if (s_intro_anim == INTRO_ANIM_COLON) {
-      if (s_intro_state == INTRO_STATE_PENDING ||
-          intro_discrete_step(INTRO_ANIM_COLON, s_intro_prog) < 3) {
-        return;
-      }
+      col_limit = (total_cols > 1)
+          ? (1 + (s_intro_prog * (total_cols - 1)) / 1000)
+          : total_cols;
+    } else if (s_intro_anim == INTRO_ANIM_SEGMENT) {
+      if (s_intro_state == INTRO_STATE_PENDING || s_intro_prog < 1000) return;
     }
-    // INTRO_ANIM_SEG and INTRO_ANIM_STAGGER keep AM/PM visible from start.
   }
-  draw_ampm_pixmap(ctx, is_pm ? GLYPH_P : GLYPH_A, x, y, 0, max_r, lock_stage);
-  draw_ampm_pixmap(ctx, GLYPH_M, x + 4 * AMPM_PITCH, y, 4, max_r, lock_stage);
+  int ampm_start_col = digits_cols + 1;
+  draw_ampm_pixmap(ctx, is_pm ? GLYPH_P : GLYPH_A, x, y, ampm_start_col, col_limit);
+  draw_ampm_pixmap(ctx, GLYPH_M, x + 4 * AMPM_PITCH, y, ampm_start_col + 4, col_limit);
 }
 
 static void canvas_update(Layer *layer, GContext *ctx) {
@@ -1398,61 +1379,30 @@ static void canvas_update(Layer *layer, GContext *ctx) {
   bool intro_active = (s_intro_state != INTRO_STATE_DONE &&
                        s_intro_anim > INTRO_ANIM_OFF &&
                        s_intro_anim < INTRO_ANIM_COUNT);
-  bool draw_top = true;
-  bool draw_bot = true;
-  int dy_top = 0;
-  int dy_bot = 0;
-  int box_stroke = 2;
-  if (intro_active && s_intro_anim == INTRO_ANIM_STAGGER) {
-    if (s_intro_state == INTRO_STATE_PENDING) {
-      draw_top = false;
-      draw_bot = false;
-    } else {
-      const int max_dy = PBL_IF_ROUND_ELSE(4, 6);
-      int move_p = (s_intro_prog >= 800) ? 1000 : (s_intro_prog * 1000) / 800;
-      int dy = ((1000 - move_p) * max_dy + 500) / 1000;
-      dy_top = -dy;
-      dy_bot = dy;
-      if (s_intro_prog >= 700 && s_intro_prog < 950) {
-        box_stroke = 3;
-      }
-    }
-  } else if (intro_active && s_page != PAGE_DATE) {
-    if (s_intro_anim == INTRO_ANIM_CASCADE) {
-      if (s_intro_state == INTRO_STATE_PENDING || s_intro_prog <= 320) {
-        draw_bot = false;
-      }
-    } else if (s_intro_anim == INTRO_ANIM_LOCK) {
-      if (s_intro_state == INTRO_STATE_PENDING ||
-          intro_discrete_step(INTRO_ANIM_LOCK, s_intro_prog) < 2) {
-        draw_bot = false;
-      }
-    }
-  }
 
   // --- top row: adaptive 1/2/3-slot layout on round, 3-cell row on rect ---
-  if (draw_top) {
 #ifdef PBL_ROUND
+  {
     int idx[3], active = 0;
     for (int i = 0; i < 3; i++) {
       if (s_top[i] != CELL_NONE) idx[active++] = i;
     }
     if (active == 1) {
-      draw_top_cell_at(ctx, s_top[idx[0]], 1, 34 + dy_top, t, now);
+      draw_top_cell_at(ctx, s_top[idx[0]], 1, 34, t, now);
     } else if (active == 2) {
-      draw_top_cell_at(ctx, s_top[idx[0]], 0, 48 + dy_top, t, now);
-      draw_top_cell_at(ctx, s_top[idx[1]], 2, 48 + dy_top, t, now);
+      draw_top_cell_at(ctx, s_top[idx[0]], 0, 48, t, now);
+      draw_top_cell_at(ctx, s_top[idx[1]], 2, 48, t, now);
     } else if (active == 3) {
-      draw_top_cell_at(ctx, s_top[0], 0, 50 + dy_top, t, now);
-      draw_top_cell_at(ctx, s_top[1], 1, 50 + dy_top, t, now);
-      draw_top_cell_at(ctx, s_top[2], 2, 50 + dy_top, t, now);
+      draw_top_cell_at(ctx, s_top[0], 0, 50, t, now);
+      draw_top_cell_at(ctx, s_top[1], 1, 50, t, now);
+      draw_top_cell_at(ctx, s_top[2], 2, 50, t, now);
     }
-#else
-    draw_top_cell_at(ctx, s_top[0], 0, 14 + dy_top, t, now);
-    draw_top_cell_at(ctx, s_top[1], 1, 14 + dy_top, t, now);
-    draw_top_cell_at(ctx, s_top[2], 2, 14 + dy_top, t, now);
-#endif
   }
+#else
+  draw_top_cell_at(ctx, s_top[0], 0, 14, t, now);
+  draw_top_cell_at(ctx, s_top[1], 1, 14, t, now);
+  draw_top_cell_at(ctx, s_top[2], 2, 14, t, now);
+#endif
 
   // --- middle: big dot digits (time / steps / HR) ---
   char mid_str[12];
@@ -1493,14 +1443,15 @@ static void canvas_update(Layer *layer, GContext *ctx) {
 #endif
     int digits_w = cells * pitch - 1;
     int total_w = show_ampm ? (digits_w + ampm_gap + AMPM_W) : digits_w;
+    int total_cols = show_ampm ? (cells + 10) : cells;
     int h = GLYPH_ROWS * pitch - 1;
     int x0 = (bounds.size.w - total_w) / 2;
     int y0 = mid_y_top + (mid_y_h - h) / 2;
     char hide = (!intro_active && s_mid == MID_TIME && s_blink && !s_colon_on) ? ':' : 0;
-    draw_dot_string(ctx, mid_str, x0, y0, pitch, pitch - 1, 1, hide);
+    draw_dot_string(ctx, mid_str, x0, y0, pitch, pitch - 1, 1, hide, total_cols);
     if (show_ampm) {
       draw_ampm_badge(ctx, is_pm, x0 + digits_w + ampm_gap, y0 + h - AMPM_H,
-                      (int)strlen(mid_str));
+                      cells, total_cols);
     }
   }
 
@@ -1521,37 +1472,21 @@ static void canvas_update(Layer *layer, GContext *ctx) {
                        GRect(bx, band_y, bw, 18),
                        GTextOverflowModeFill, GTextAlignmentCenter, NULL);
     if (i == s_page) {
-      graphics_context_set_stroke_width(ctx, box_stroke);
+      graphics_context_set_stroke_width(ctx, 2);
       graphics_draw_round_rect(ctx, GRect(bx, band_y, bw, 19), 3);
       graphics_context_set_stroke_width(ctx, 1);
     }
   }
 
   // --- bottom content deck ---
-  if (draw_bot) {
-    if (s_page == PAGE_DATE) {
-      draw_page_date(ctx, t, dy_bot);
-    } else if (s_page == PAGE_WEATHER) {
-      draw_page_weather(ctx, dy_bot);
-    } else if (s_page == PAGE_TREND) {
-      draw_page_trend(ctx, now, t, dy_bot);
-    } else {
-      draw_page_fit(ctx, now, dy_bot);
-    }
-    if (intro_active && s_intro_anim == INTRO_ANIM_CASCADE &&
-        s_page != PAGE_DATE && s_intro_prog < 960) {
-      const int deck_top = PBL_IF_ROUND_ELSE(174, 151);
-      int deck_h = bounds.size.h - deck_top;
-      int reveal_h = ((s_intro_prog - 320) * deck_h) / 640;
-      if (reveal_h < 0) reveal_h = 0;
-      if (reveal_h < deck_h) {
-        graphics_context_set_fill_color(ctx, bg_color());
-        graphics_fill_rect(ctx,
-            GRect(0, deck_top + reveal_h, bounds.size.w, deck_h - reveal_h),
-            0, GCornerNone);
-        graphics_context_set_fill_color(ctx, fg);
-      }
-    }
+  if (s_page == PAGE_DATE) {
+    draw_page_date(ctx, t);
+  } else if (s_page == PAGE_WEATHER) {
+    draw_page_weather(ctx);
+  } else if (s_page == PAGE_TREND) {
+    draw_page_trend(ctx, now, t);
+  } else {
+    draw_page_fit(ctx, now);
   }
 }
 
@@ -1771,11 +1706,12 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     persist_write_int(PERSIST_COLOR_ACCENTS, s_color_accents);
   }
   if ((tp = dict_find(iter, MESSAGE_KEY_IntroAnim))) {
-    int v = tuple_int(tp, s_intro_anim);
-    if (v >= INTRO_ANIM_OFF && v < INTRO_ANIM_COUNT) {
-      s_intro_anim = v;
-      persist_write_int(PERSIST_INTRO_ANIM, s_intro_anim);
+    int v = tuple_int(tp, INTRO_ANIM_CONVERGE);
+    if (v < INTRO_ANIM_OFF || v >= INTRO_ANIM_COUNT) {
+      v = INTRO_ANIM_CONVERGE;
     }
+    s_intro_anim = v;
+    persist_write_int(PERSIST_INTRO_ANIM, s_intro_anim);
   }
   if (bottom_changed) apply_bottom_settings();
 
@@ -1880,19 +1816,12 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
 static void intro_anim_setup(Animation *anim) {
   s_intro_state = INTRO_STATE_RUNNING;
   s_intro_prog = 0;
-  s_intro_last_step = -1;
 }
 
 static void intro_anim_update(Animation *anim, AnimationProgress progress) {
   if (s_intro_state != INTRO_STATE_RUNNING) return;
   int prog = (int)(((uint32_t)progress * 1000) / ANIMATION_NORMALIZED_MAX);
   if (prog > 1000) prog = 1000;
-  int step = intro_discrete_step(s_intro_anim, prog);
-  if (step >= 0 && step == s_intro_last_step) {
-    s_intro_prog = prog;
-    return;
-  }
-  s_intro_last_step = step;
   s_intro_prog = prog;
   if (s_canvas) layer_mark_dirty(s_canvas);
 }
@@ -1901,7 +1830,6 @@ static void intro_anim_teardown(Animation *anim) {
   bool was_active = (s_intro_state != INTRO_STATE_DONE);
   s_intro_state = INTRO_STATE_DONE;
   s_intro_prog = 1000;
-  s_intro_last_step = -1;
   if (was_active && s_canvas) layer_mark_dirty(s_canvas);
 }
 
@@ -1930,28 +1858,12 @@ static void intro_start_animation(void) {
     if (s_canvas) layer_mark_dirty(s_canvas);
     return;
   }
-  uint32_t duration_ms = 280;
-  AnimationCurve curve = AnimationCurveEaseOut;
-  switch (s_intro_anim) {
-    case INTRO_ANIM_CASCADE:
-      duration_ms = 280; curve = AnimationCurveEaseOut; break;
-    case INTRO_ANIM_LOCK:
-      duration_ms = 180; curve = AnimationCurveLinear; break;
-    case INTRO_ANIM_COLON:
-      duration_ms = 160; curve = AnimationCurveLinear; break;
-    case INTRO_ANIM_SEG:
-      duration_ms = 220; curve = AnimationCurveLinear; break;
-    case INTRO_ANIM_STAGGER:
-      duration_ms = 200; curve = AnimationCurveEaseOut; break;
-    default:
-      break;
-  }
+  uint32_t duration_ms = (s_intro_anim == INTRO_ANIM_SEGMENT) ? 280 : 220;
   animation_set_duration(anim, duration_ms);
-  animation_set_curve(anim, curve);
+  animation_set_curve(anim, AnimationCurveLinear);
   animation_set_implementation(anim, &s_intro_anim_impl);
   s_intro_state = INTRO_STATE_RUNNING;
   s_intro_prog = 0;
-  s_intro_last_step = -1;
   if (!animation_schedule(anim)) {
     animation_destroy(anim);
     s_intro_state = INTRO_STATE_DONE;
@@ -1975,7 +1887,6 @@ static void focus_will_handler(bool in_focus) {
     }
     s_intro_state = INTRO_STATE_DONE;
     s_intro_prog = 1000;
-    s_intro_last_step = -1;
     animation_unschedule_all();
     if (s_canvas) layer_mark_dirty(s_canvas);
   }
@@ -2002,7 +1913,7 @@ static void window_unload(Window *window) {
 static void load_persist_int(int key, int *dst, int min, int max, int dflt) {
   if (persist_exists(key)) {
     int v = persist_read_int(key);
-    if (v >= min && v <= max) *dst = v;
+    *dst = (v >= min && v <= max) ? v : dflt;
   }
 }
 
@@ -2027,7 +1938,7 @@ static void init(void) {
   load_persist_int(PERSIST_WX_ICON, &s_wx_icon, 0, WX_STYLE_COUNT - 1, WX_STYLE_SWISS);
   load_persist_int(PERSIST_SHOW_ALARM, &s_show_alarm, 0, 1, 0);
   load_persist_int(PERSIST_COLOR_ACCENTS, &s_color_accents, 0, 1, 0);
-  load_persist_int(PERSIST_INTRO_ANIM, &s_intro_anim, INTRO_ANIM_OFF, INTRO_ANIM_COUNT - 1, INTRO_ANIM_CASCADE);
+  load_persist_int(PERSIST_INTRO_ANIM, &s_intro_anim, INTRO_ANIM_OFF, INTRO_ANIM_COUNT - 1, INTRO_ANIM_CONVERGE);
   load_persist_int(PERSIST_TIME_FMT, &s_time_fmt, TFMT_24H, TFMT_12H, TFMT_24H);
   load_persist_int(PERSIST_BLINK, &s_blink, 0, 1, 0);
   if (persist_exists(PERSIST_TEMP)) {
@@ -2088,7 +1999,6 @@ static void init(void) {
   if (s_intro_anim != INTRO_ANIM_OFF) {
     s_intro_state = INTRO_STATE_PENDING;
     s_intro_prog = 0;
-    s_intro_last_step = -1;
   } else {
     s_intro_state = INTRO_STATE_DONE;
     s_intro_prog = 1000;

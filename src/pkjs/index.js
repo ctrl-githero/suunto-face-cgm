@@ -16,7 +16,7 @@ var I18N = {
     IntroAnim: {
       label: '入场动画',
       description: '仅在从系统菜单返回表盘时播放一次，不影响表盘内切页与走时',
-      options: ['关', '卷落', '凝聚', '冒号展开', '段码点亮', '错峰汇聚']
+      options: ['关', '点阵汇聚', '段码点亮']
     },
     TimeFmt: {
       label: '时间制式',
@@ -97,7 +97,7 @@ var I18N = {
     IntroAnim: {
       label: 'Intro Animation',
       description: 'Plays once when returning to the watchface from the system menu; does not affect in-face page switches.',
-      options: ['Off', 'Cascade', 'Lock-In', 'Colon Focus', 'Segment Build', 'Zone Stagger']
+      options: ['Off', 'Dot Converge', 'Segment Light-Up']
     },
     TimeFmt: {
       label: 'Time Format',
@@ -215,11 +215,8 @@ var clayConfig = [
     description: '仅在从系统菜单返回表盘时播放一次，不影响表盘内切页与走时',
     options: [
       { label: '关', value: '0' },
-      { label: '卷落', value: '1' },
-      { label: '凝聚', value: '2' },
-      { label: '冒号展开', value: '3' },
-      { label: '段码点亮', value: '4' },
-      { label: '错峰汇聚', value: '5' }
+      { label: '点阵汇聚', value: '1' },
+      { label: '段码点亮', value: '2' }
     ]
   },
   {
@@ -433,6 +430,13 @@ function customClayFn() {
       if (t1) { t1.set('5'); }
       if (t2) { t2.set('2'); }
       if (t3) { t3.set('5'); }
+    }
+    var introItem = clayConfig.getItemByMessageKey('IntroAnim');
+    if (introItem) {
+      var iv = String(introItem.get());
+      if (iv !== '0' && iv !== '1' && iv !== '2') {
+        introItem.set('1');
+      }
     }
     var langItem = clayConfig.getItemByMessageKey('Lang');
     if (!langItem) { return; }
