@@ -316,16 +316,90 @@ var clayConfig = [
 
 function customClayFn() {
   var clayConfig = this;
+  var SLOT_KEYS = ['PageSlot1', 'PageSlot2', 'PageSlot3', 'PageSlot4'];
+  var SLOT_VALS = ['0', '1', '2', '3', '4'];
+  var currentLang = 'zh';
+  var syncingSlots = false;
+
+  function pick(val, fb) {
+    return (typeof val === 'string' && val.length > 0) ? val : (fb || '');
+  }
+
+  function getSlotOptionLabel(val, lang) {
+    var all = clayConfig.meta && clayConfig.meta.userData && clayConfig.meta.userData.i18n;
+    var idx = parseInt(val, 10);
+    if (!all || isNaN(idx) || idx < 0 || idx > 4) { return val; }
+    var enOpts = all.en && all.en.PageSlot1 && all.en.PageSlot1.options;
+    var d = all[lang] || all.en;
+    var dOpts = d && d.PageSlot1 && d.PageSlot1.options;
+    return pick(dOpts && dOpts[idx], enOpts && enOpts[idx]);
+  }
+
+  function syncPageSlots(lang) {
+    if (syncingSlots) { return; }
+    syncingSlots = true;
+    try {
+      var items = [];
+      var vals = [];
+      var seen = {};
+      for (var i = 0; i < SLOT_KEYS.length; i++) {
+        var it = clayConfig.getItemByMessageKey(SLOT_KEYS[i]);
+        items.push(it);
+        var v = it ? String(it.get()) : '4';
+        if (SLOT_VALS.indexOf(v) < 0) { v = '4'; }
+        if (v !== '4') {
+          if (seen[v]) {
+            v = '4';
+          } else {
+            seen[v] = true;
+          }
+        }
+        vals.push(v);
+      }
+
+      for (var s = 0; s < SLOT_KEYS.length; s++) {
+        var item = items[s];
+        if (!item || !item.$element || !item.$element[0]) { continue; }
+        var el = item.$element[0];
+        var sel = el.querySelector('select');
+        if (!sel) { continue; }
+
+        var takenByOthers = {};
+        for (var j = 0; j < SLOT_KEYS.length; j++) {
+          if (j !== s && vals[j] !== '4') {
+            takenByOthers[vals[j]] = true;
+          }
+        }
+
+        while (sel.firstChild) {
+          sel.removeChild(sel.firstChild);
+        }
+        for (var m = 0; m < SLOT_VALS.length; m++) {
+          var ov = SLOT_VALS[m];
+          if (ov !== '4' && takenByOthers[ov]) { continue; }
+          var optEl = document.createElement('option');
+          optEl.value = ov;
+          optEl.textContent = getSlotOptionLabel(ov, lang);
+          sel.appendChild(optEl);
+        }
+
+        sel.value = vals[s];
+        var valSpan = el.querySelector('.value');
+        if (valSpan && sel.selectedIndex >= 0 && sel.options[sel.selectedIndex]) {
+          valSpan.textContent = sel.options[sel.selectedIndex].textContent;
+        }
+      }
+    } finally {
+      syncingSlots = false;
+    }
+  }
 
   function applyLang(lang) {
+    currentLang = lang || 'zh';
     var all = clayConfig.meta && clayConfig.meta.userData && clayConfig.meta.userData.i18n;
     if (!all) { return; }
     var en = all.en || {};
-    var dict = all[lang] || en;
-
-    function pick(val, fb) {
-      return (typeof val === 'string' && val.length > 0) ? val : (fb || '');
-    }
+    var dict = all[currentLang] || en;
 
     var heading = clayConfig.getItemById('Heading');
     var headingText = pick(dict.heading, en.heading);
@@ -370,7 +444,7 @@ function customClayFn() {
       } else if (type === 'select') {
         var sLabel = el.querySelector('.label');
         if (sLabel && labelText) { sLabel.textContent = labelText; }
-        if (enEntry.options) {
+        if (SLOT_KEYS.indexOf(key) < 0 && enEntry.options) {
           var opts = el.querySelectorAll('option');
           for (var j = 0; j < opts.length && j < enEntry.options.length; j++) {
             opts[j].textContent = pick(entry.options && entry.options[j], enEntry.options[j]);
@@ -390,6 +464,7 @@ function customClayFn() {
         if (desc) { desc.textContent = descText; }
       }
     }
+    syncPageSlots(currentLang);
   }
 
   clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function() {
@@ -408,8 +483,19 @@ function customClayFn() {
         introItem.set('3');
       }
     }
+    for (var i = 0; i < SLOT_KEYS.length; i++) {
+      var slotItem = clayConfig.getItemByMessageKey(SLOT_KEYS[i]);
+      if (slotItem) {
+        slotItem.on('change', function() {
+          syncPageSlots(currentLang);
+        });
+      }
+    }
     var langItem = clayConfig.getItemByMessageKey('Lang');
-    if (!langItem) { return; }
+    if (!langItem) {
+      syncPageSlots(currentLang);
+      return;
+    }
     applyLang(langItem.get() || 'zh');
     langItem.on('change', function() {
       applyLang(langItem.get() || 'zh');
