@@ -12,6 +12,7 @@ function topLabels(l1, l2, l3, opts) {
 
 function makeLocale(cfg) {
   var tops = topLabels(cfg.top1, cfg.top2, cfg.top3, cfg.topOpts);
+  var slotOpts = cfg.BottomPage.options.concat([cfg.pageOff]);
   return {
     heading: cfg.heading,
     submit: cfg.submit,
@@ -26,6 +27,10 @@ function makeLocale(cfg) {
     Top2: tops.Top2,
     Top3: tops.Top3,
     Mid: cfg.Mid,
+    PageSlot1: { label: cfg.pageSlots[0], options: slotOpts },
+    PageSlot2: { label: cfg.pageSlots[1], options: slotOpts },
+    PageSlot3: { label: cfg.pageSlots[2], options: slotOpts },
+    PageSlot4: { label: cfg.pageSlots[3], options: slotOpts },
     BottomMode: cfg.BottomMode,
     TapMode: cfg.TapMode,
     RotateSec: cfg.RotateSec,
@@ -117,6 +122,8 @@ var I18N = {
       label: '默认 / 固定显示页',
       options: ['日期 (DATE)', '天气详情 (WEATHER)', '12小时温度趋势 (TREND)', '运动健康 (FIT)']
     },
+    pageSlots: ['第 1 页', '第 2 页', '第 3 页', '第 4 页'],
+    pageOff: '关闭',
     DateFmt: {
       label: '日期显示格式 (DATE 页)',
       options: [
@@ -206,6 +213,8 @@ var I18N = {
       label: '預設 / 固定顯示頁',
       options: ['日期 (DATE)', '天氣詳情 (WEATHER)', '12小時溫度趨勢 (TREND)', '運動健康 (FIT)']
     },
+    pageSlots: ['第 1 頁', '第 2 頁', '第 3 頁', '第 4 頁'],
+    pageOff: '關閉',
     DateFmt: {
       label: '日期顯示格式 (DATE 頁)',
       options: [
@@ -295,6 +304,8 @@ var I18N = {
       label: 'Default / Fixed Page',
       options: ['Date (DATE)', 'Weather (WEATHER)', '12h Temp Trend (TREND)', 'Fitness (FIT)']
     },
+    pageSlots: ['Page 1', 'Page 2', 'Page 3', 'Page 4'],
+    pageOff: 'Off',
     DateFmt: {
       label: 'Date Format (DATE Page)',
       options: [
@@ -384,6 +395,8 @@ var I18N = {
       label: '標準 / 固定表示ページ',
       options: ['日付 (DATE)', '天気 (WEATHER)', '12時間気温推移 (TREND)', 'フィットネス (FIT)']
     },
+    pageSlots: ['1 ページ目', '2 ページ目', '3 ページ目', '4 ページ目'],
+    pageOff: 'オフ',
     DateFmt: {
       label: '日付形式 (DATE ページ)',
       options: [
@@ -473,6 +486,8 @@ var I18N = {
       label: '기본 / 고정 표시 페이지',
       options: ['날짜 (DATE)', '날씨 (WEATHER)', '12시간 기온 추세 (TREND)', '피트니스 (FIT)']
     },
+    pageSlots: ['1번째 페이지', '2번째 페이지', '3번째 페이지', '4번째 페이지'],
+    pageOff: '끄기',
     DateFmt: {
       label: '날짜 형식 (DATE 페이지)',
       options: [
@@ -562,6 +577,8 @@ var I18N = {
       label: 'Standard- / Feste Seite',
       options: ['Datum (DATE)', 'Wetter (WEATHER)', '12h-Temperaturtrend (TREND)', 'Fitness (FIT)']
     },
+    pageSlots: ['Seite 1', 'Seite 2', 'Seite 3', 'Seite 4'],
+    pageOff: 'Aus',
     DateFmt: {
       label: 'Datumsformat (DATE-Seite)',
       options: [
@@ -651,6 +668,8 @@ var I18N = {
       label: 'Page par défaut / fixe',
       options: ['Date (DATE)', 'Météo (WEATHER)', 'Tendance 12h (TREND)', 'Forme (FIT)']
     },
+    pageSlots: ['Page 1', 'Page 2', 'Page 3', 'Page 4'],
+    pageOff: 'Désactivée',
     DateFmt: {
       label: 'Format de date (page DATE)',
       options: [
@@ -740,6 +759,8 @@ var I18N = {
       label: 'Página predeterminada / fija',
       options: ['Fecha (DATE)', 'Clima (WEATHER)', 'Tendencia 12h (TREND)', 'Actividad (FIT)']
     },
+    pageSlots: ['Página 1', 'Página 2', 'Página 3', 'Página 4'],
+    pageOff: 'Desactivada',
     DateFmt: {
       label: 'Formato de fecha (página DATE)',
       options: [
@@ -829,6 +850,8 @@ var I18N = {
       label: 'Pagina predefinita / fissa',
       options: ['Data (DATE)', 'Meteo (WEATHER)', 'Trend 12h (TREND)', 'Fitness (FIT)']
     },
+    pageSlots: ['Pagina 1', 'Pagina 2', 'Pagina 3', 'Pagina 4'],
+    pageOff: 'Disattiva',
     DateFmt: {
       label: 'Formato data (pagina DATE)',
       options: [
@@ -918,6 +941,8 @@ var I18N = {
       label: 'Página padrão / fixa',
       options: ['Data (DATE)', 'Clima (WEATHER)', 'Tendência 12h (TREND)', 'Atividade (FIT)']
     },
+    pageSlots: ['Página 1', 'Página 2', 'Página 3', 'Página 4'],
+    pageOff: 'Desativada',
     DateFmt: {
       label: 'Formato de data (página DATE)',
       options: [
@@ -1007,6 +1032,8 @@ var I18N = {
       label: 'Standaard / vaste pagina',
       options: ['Datum (DATE)', 'Weer (WEATHER)', '12u-temperatuurtrend (TREND)', 'Fitness (FIT)']
     },
+    pageSlots: ['Pagina 1', 'Pagina 2', 'Pagina 3', 'Pagina 4'],
+    pageOff: 'Uit',
     DateFmt: {
       label: 'Datumnotatie (DATE-pagina)',
       options: [
@@ -1096,6 +1123,8 @@ var I18N = {
       label: 'Основная / фиксированная страница',
       options: ['Дата (DATE)', 'Погода (WEATHER)', 'Тренд темп. 12ч (TREND)', 'Фитнес (FIT)']
     },
+    pageSlots: ['Страница 1', 'Страница 2', 'Страница 3', 'Страница 4'],
+    pageOff: 'Выкл',
     DateFmt: {
       label: 'Формат даты (страница DATE)',
       options: [
@@ -1185,6 +1214,8 @@ var I18N = {
       label: 'Oletus- / kiinteä sivu',
       options: ['Päivämäärä (DATE)', 'Sää (WEATHER)', '12 h lämpötilatrendi (TREND)', 'Aktiivisuus (FIT)']
     },
+    pageSlots: ['Sivu 1', 'Sivu 2', 'Sivu 3', 'Sivu 4'],
+    pageOff: 'Pois',
     DateFmt: {
       label: 'Päivämäärän muoto (DATE-sivu)',
       options: [
@@ -1274,6 +1305,8 @@ var I18N = {
       label: 'Domyślna / stała strona',
       options: ['Data (DATE)', 'Pogoda (WEATHER)', 'Trend temp. 12h (TREND)', 'Aktywność (FIT)']
     },
+    pageSlots: ['Strona 1', 'Strona 2', 'Strona 3', 'Strona 4'],
+    pageOff: 'Wył.',
     DateFmt: {
       label: 'Format daty (strona DATE)',
       options: [

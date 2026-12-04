@@ -12,6 +12,14 @@ var topOptions = [
   { label: '不显示', value: '5' }
 ];
 
+var pageSlotOptions = [
+  { label: '日期 (DATE)', value: '0' },
+  { label: '天气详情 (WEATHER)', value: '1' },
+  { label: '12小时温度趋势 (TREND)', value: '2' },
+  { label: '运动健康 (FIT)', value: '3' },
+  { label: '关闭', value: '4' }
+];
+
 var clayConfig = [
   {
     type: 'heading',
@@ -125,6 +133,34 @@ var clayConfig = [
         type: 'heading',
         id: 'SecBottom',
         defaultValue: '信息页与轮换'
+      },
+      {
+        type: 'select',
+        messageKey: 'PageSlot1',
+        defaultValue: '0',
+        label: '第 1 页',
+        options: pageSlotOptions
+      },
+      {
+        type: 'select',
+        messageKey: 'PageSlot2',
+        defaultValue: '1',
+        label: '第 2 页',
+        options: pageSlotOptions
+      },
+      {
+        type: 'select',
+        messageKey: 'PageSlot3',
+        defaultValue: '2',
+        label: '第 3 页',
+        options: pageSlotOptions
+      },
+      {
+        type: 'select',
+        messageKey: 'PageSlot4',
+        defaultValue: '3',
+        label: '第 4 页',
+        options: pageSlotOptions
       },
       {
         type: 'radiogroup',

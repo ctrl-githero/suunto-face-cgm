@@ -46,6 +46,10 @@
 #define PERSIST_TREND_TS 33
 #define PERSIST_INTRO_ANIM 34
 #define PERSIST_TEMP_UNIT 35
+#define PERSIST_PAGE_SLOT1 36
+#define PERSIST_PAGE_SLOT2 37
+#define PERSIST_PAGE_SLOT3 38
+#define PERSIST_PAGE_SLOT4 39
 
 enum { CELL_STEPS, CELL_HR, CELL_BATT, CELL_TEMP, CELL_DATE, CELL_NONE };
 enum { MID_TIME, MID_STEPS, MID_HR };
@@ -55,6 +59,7 @@ enum { BMODE_ROTATE, BMODE_FIXED, BMODE_AUTO_HOME };
 enum { TAP_OFF, TAP_SINGLE };
 enum { WX_STYLE_SOLID = 0, WX_STYLE_SWISS = 1, WX_STYLE_COUNT };
 enum { PAGE_DATE, PAGE_WEATHER, PAGE_TREND, PAGE_FIT, PAGE_COUNT };
+#define PAGE_NONE PAGE_COUNT
 enum {
   INTRO_ANIM_OFF = 0,
   INTRO_ANIM_CONVERGE = 1, // Dot Converge
@@ -128,6 +133,9 @@ static int s_top[3] = {CELL_STEPS, CELL_HR, CELL_BATT};
 static int s_mid = MID_TIME;
 static int s_bmode = BMODE_ROTATE;
 static int s_bpage = PAGE_DATE;
+static int s_page_slots[PAGE_COUNT] = {PAGE_DATE, PAGE_WEATHER, PAGE_TREND, PAGE_FIT};
+static int s_active_pages[PAGE_COUNT] = {PAGE_DATE, PAGE_WEATHER, PAGE_TREND, PAGE_FIT};
+static int s_active_n = PAGE_COUNT;
 static int s_rotate_sec = DEFAULT_ROTATE_SEC;
 static int s_step_goal = DEFAULT_STEP_GOAL;
 static int s_date_fmt = DFMT_WD_DM_DOT;
@@ -1497,25 +1505,47 @@ static void canvas_update(Layer *layer, GContext *ctx) {
 
   // --- page band: original Suunto style (current page boxed, even 3 px padding) ---
 #ifdef PBL_ROUND
-  const int centers[PAGE_COUNT] = {54, 110, 170, 212};
+  const int default_centers[PAGE_COUNT] = {54, 110, 170, 212};
   const int band_y = 154;
+  const int usable_w = 196;
 #else
-  const int centers[PAGE_COUNT] = {24, 80, 140, 182};
+  const int default_centers[PAGE_COUNT] = {24, 80, 140, 182};
   const int band_y = 131;
+  const int usable_w = 192;
 #endif
   GFont band_font = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
-  for (int i = 0; i < PAGE_COUNT; i++) {
-    int lw = text_width(PAGE_LABELS[i], band_font);
-    int bx = centers[i] - lw / 2 - 4;
-    int bw = lw + 8;
-    graphics_draw_text(ctx, PAGE_LABELS[i], band_font,
+  bool is_default_band = (s_active_n == PAGE_COUNT &&
+                          s_active_pages[0] == PAGE_DATE &&
+                          s_active_pages[1] == PAGE_WEATHER &&
+                          s_active_pages[2] == PAGE_TREND &&
+                          s_active_pages[3] == PAGE_FIT);
+  int bws[PAGE_COUNT];
+  int sum_w = 0;
+  for (int i = 0; i < s_active_n; i++) {
+    bws[i] = text_width(PAGE_LABELS[s_active_pages[i]], band_font) + 8;
+    sum_w += bws[i];
+  }
+  int gap = 0;
+  if (s_active_n > 1) {
+    gap = (usable_w - sum_w) / (s_active_n - 1);
+    if (gap < 2) gap = 2;
+    if (s_active_n < PAGE_COUNT && gap > 22) gap = 22;
+  }
+  int total_strip_w = sum_w + gap * (s_active_n > 1 ? (s_active_n - 1) : 0);
+  int cur_x = (bounds.size.w - total_strip_w) / 2;
+  for (int i = 0; i < s_active_n; i++) {
+    int p = s_active_pages[i];
+    int bw = bws[i];
+    int bx = is_default_band ? (default_centers[i] - bw / 2) : cur_x;
+    graphics_draw_text(ctx, PAGE_LABELS[p], band_font,
                        GRect(bx, band_y, bw, 18),
                        GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-    if (i == s_page) {
+    if (p == s_page) {
       graphics_context_set_stroke_width(ctx, 2);
       graphics_draw_round_rect(ctx, GRect(bx, band_y, bw, 19), 3);
       graphics_context_set_stroke_width(ctx, 1);
     }
+    cur_x += bw + gap;
   }
 
   // --- bottom content deck ---
@@ -1530,6 +1560,41 @@ static void canvas_update(Layer *layer, GContext *ctx) {
   }
 }
 
+static void rebuild_active_pages(void) {
+  int n = 0;
+  uint8_t seen = 0;
+  for (int i = 0; i < PAGE_COUNT; i++) {
+    int p = s_page_slots[i];
+    if (p >= 0 && p < PAGE_COUNT && !(seen & (1 << p))) {
+      s_active_pages[n++] = p;
+      seen |= (uint8_t)(1 << p);
+    }
+  }
+  if (n == 0) {
+    s_active_pages[0] = PAGE_DATE;
+    n = 1;
+  }
+  s_active_n = n;
+}
+
+static int active_page_index(int page) {
+  for (int i = 0; i < s_active_n; i++) {
+    if (s_active_pages[i] == page) return i;
+  }
+  return -1;
+}
+
+static int effective_home_page(void) {
+  return (active_page_index(s_bpage) >= 0) ? s_bpage : s_active_pages[0];
+}
+
+static int next_active_page(int cur) {
+  if (s_active_n <= 1) return s_active_pages[0];
+  int idx = active_page_index(cur);
+  if (idx < 0) return s_active_pages[0];
+  return s_active_pages[(idx + 1) % s_active_n];
+}
+
 static uint32_t rotate_interval_ms(void) {
   int sec = s_rotate_sec;
   if (sec < 3) sec = 3;
@@ -1538,15 +1603,22 @@ static uint32_t rotate_interval_ms(void) {
 }
 
 static void rotate_callback(void *context) {
-  s_page = (s_page + 1) % PAGE_COUNT;
+  if (s_active_n <= 1) {
+    s_rot_timer = NULL;
+    s_page = s_active_pages[0];
+    layer_mark_dirty(s_canvas);
+    return;
+  }
+  s_page = next_active_page(s_page);
   layer_mark_dirty(s_canvas);
   s_rot_timer = app_timer_register(rotate_interval_ms(), rotate_callback, NULL);
 }
 
 static void return_home_callback(void *context) {
   s_rot_timer = NULL;
-  if (s_page != s_bpage) {
-    s_page = s_bpage;
+  int home = effective_home_page();
+  if (s_page != home) {
+    s_page = home;
     layer_mark_dirty(s_canvas);
   }
 }
@@ -1556,15 +1628,28 @@ static void apply_bottom_settings(void) {
     app_timer_cancel(s_rot_timer);
     s_rot_timer = NULL;
   }
+  rebuild_active_pages();
   if (s_bmode == BMODE_ROTATE) {
-    s_rot_timer = app_timer_register(rotate_interval_ms(), rotate_callback, NULL);
+    if (active_page_index(s_page) < 0) {
+      s_page = s_active_pages[0];
+    }
+    if (s_active_n > 1) {
+      s_rot_timer = app_timer_register(rotate_interval_ms(), rotate_callback, NULL);
+    }
   } else {
-    s_page = s_bpage;
+    s_page = effective_home_page();
   }
 }
 
 static void advance_page(void) {
-  s_page = (s_page + 1) % PAGE_COUNT;
+  if (s_active_n <= 1) {
+    if (s_page != s_active_pages[0]) {
+      s_page = s_active_pages[0];
+      layer_mark_dirty(s_canvas);
+    }
+    return;
+  }
+  s_page = next_active_page(s_page);
   layer_mark_dirty(s_canvas);
   if (s_rot_timer) {
     app_timer_cancel(s_rot_timer);
@@ -1572,7 +1657,7 @@ static void advance_page(void) {
   }
   if (s_bmode == BMODE_ROTATE) {
     s_rot_timer = app_timer_register(rotate_interval_ms(), rotate_callback, NULL);
-  } else if (s_bmode == BMODE_AUTO_HOME && s_page != s_bpage) {
+  } else if (s_bmode == BMODE_AUTO_HOME && s_page != effective_home_page()) {
     s_rot_timer = app_timer_register(rotate_interval_ms(), return_home_callback, NULL);
   }
 }
@@ -1709,6 +1794,24 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     int v = tuple_int(tp, s_bpage);
     if (v >= 0 && v < PAGE_COUNT) {
       s_bpage = v; persist_write_int(PERSIST_BPAGE, v); bottom_changed = true;
+    }
+  }
+  const int pslot_keys[PAGE_COUNT] = {
+    MESSAGE_KEY_PageSlot1, MESSAGE_KEY_PageSlot2,
+    MESSAGE_KEY_PageSlot3, MESSAGE_KEY_PageSlot4
+  };
+  const int pslot_persist[PAGE_COUNT] = {
+    PERSIST_PAGE_SLOT1, PERSIST_PAGE_SLOT2,
+    PERSIST_PAGE_SLOT3, PERSIST_PAGE_SLOT4
+  };
+  for (int i = 0; i < PAGE_COUNT; i++) {
+    if ((tp = dict_find(iter, pslot_keys[i]))) {
+      int v = tuple_int(tp, s_page_slots[i]);
+      if (v >= 0 && v <= PAGE_NONE) {
+        s_page_slots[i] = v;
+        persist_write_int(pslot_persist[i], v);
+        bottom_changed = true;
+      }
     }
   }
   if ((tp = dict_find(iter, MESSAGE_KEY_RotateSec))) {
@@ -1981,6 +2084,11 @@ static void init(void) {
   load_persist_int(PERSIST_BMODE, &s_bmode, BMODE_ROTATE, BMODE_AUTO_HOME, BMODE_ROTATE);
   load_persist_int(PERSIST_TAP_MODE, &s_tap_mode, TAP_OFF, TAP_SINGLE, TAP_SINGLE);
   load_persist_int(PERSIST_BPAGE, &s_bpage, 0, PAGE_COUNT - 1, PAGE_DATE);
+  load_persist_int(PERSIST_PAGE_SLOT1, &s_page_slots[0], 0, PAGE_NONE, PAGE_DATE);
+  load_persist_int(PERSIST_PAGE_SLOT2, &s_page_slots[1], 0, PAGE_NONE, PAGE_WEATHER);
+  load_persist_int(PERSIST_PAGE_SLOT3, &s_page_slots[2], 0, PAGE_NONE, PAGE_TREND);
+  load_persist_int(PERSIST_PAGE_SLOT4, &s_page_slots[3], 0, PAGE_NONE, PAGE_FIT);
+  rebuild_active_pages();
   load_persist_int(PERSIST_ROTATE_SEC, &s_rotate_sec, 3, 300, DEFAULT_ROTATE_SEC);
   load_persist_int(PERSIST_STEP_GOAL, &s_step_goal, 1000, 50000, DEFAULT_STEP_GOAL);
   load_persist_int(PERSIST_DATE_FMT, &s_date_fmt, 0, DFMT_COUNT - 1, DFMT_WD_DM_DOT);
@@ -2044,7 +2152,7 @@ static void init(void) {
       s_trend_ts_valid = true;
     }
   }
-  s_page = (s_bmode == BMODE_ROTATE) ? PAGE_DATE : s_bpage;
+  s_page = (s_bmode == BMODE_ROTATE) ? s_active_pages[0] : effective_home_page();
 
   if (s_intro_anim != INTRO_ANIM_OFF) {
     s_intro_state = INTRO_STATE_PENDING;
@@ -2078,7 +2186,7 @@ static void init(void) {
     health_service_set_hrv_sample_period(60);
   }
   apply_tap_settings();
-  if (s_bmode == BMODE_ROTATE) {
+  if (s_bmode == BMODE_ROTATE && s_active_n > 1) {
     s_rot_timer = app_timer_register(rotate_interval_ms(), rotate_callback, NULL);
   }
   if (s_blink) {
