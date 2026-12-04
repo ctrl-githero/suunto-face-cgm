@@ -78,6 +78,10 @@ var I18N = {
       label: '天气图标风格 (WEATHER 页)',
       options: ['实心剪影风', '极简几何线条风']
     },
+    TempUnit: {
+      label: '温度单位',
+      options: ['摄氏 (°C)', '华氏 (°F)']
+    },
     ShowAlarm: {
       label: '显示下一个闹钟 (FIT 页)'
     }
@@ -158,6 +162,10 @@ var I18N = {
     WxIcon: {
       label: 'Weather Icon Style',
       options: ['Solid Silhouette', 'Swiss Geometric']
+    },
+    TempUnit: {
+      label: 'Temperature Unit',
+      options: ['Celsius (°C)', 'Fahrenheit (°F)']
     },
     ShowAlarm: {
       label: 'Show Next Alarm (FIT Page)'
@@ -338,6 +346,16 @@ var clayConfig = [
     options: [
       { label: '实心剪影风', value: '0' },
       { label: '极简几何线条风', value: '1' }
+    ]
+  },
+  {
+    type: 'radiogroup',
+    messageKey: 'TempUnit',
+    defaultValue: '0',
+    label: '温度单位',
+    options: [
+      { label: '摄氏 (°C)', value: '0' },
+      { label: '华氏 (°F)', value: '1' }
     ]
   },
   {

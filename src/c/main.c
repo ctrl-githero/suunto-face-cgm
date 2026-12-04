@@ -45,10 +45,12 @@
 #define PERSIST_COLOR_ACCENTS 32
 #define PERSIST_TREND_TS 33
 #define PERSIST_INTRO_ANIM 34
+#define PERSIST_TEMP_UNIT 35
 
 enum { CELL_STEPS, CELL_HR, CELL_BATT, CELL_TEMP, CELL_DATE, CELL_NONE };
 enum { MID_TIME, MID_STEPS, MID_HR };
 enum { TFMT_24H, TFMT_12H };
+enum { TEMP_UNIT_C = 0, TEMP_UNIT_F = 1 };
 enum { BMODE_ROTATE, BMODE_FIXED, BMODE_AUTO_HOME };
 enum { TAP_OFF, TAP_SINGLE };
 enum { WX_STYLE_SOLID = 0, WX_STYLE_SWISS = 1, WX_STYLE_COUNT };
@@ -130,6 +132,7 @@ static int s_rotate_sec = DEFAULT_ROTATE_SEC;
 static int s_step_goal = DEFAULT_STEP_GOAL;
 static int s_date_fmt = DFMT_WD_DM_DOT;
 static int s_time_fmt = TFMT_24H;
+static int s_temp_unit = TEMP_UNIT_C;
 static int s_wx_icon = WX_STYLE_SWISS;
 static int s_show_alarm = 0;
 static int s_color_accents = 0;
@@ -174,6 +177,14 @@ static GColor fg_color(void) {
 }
 static GColor trend_fill_color(void) {
   return GColorCobaltBlue;
+}
+
+static int display_temp(int temp_c) {
+  if (s_temp_unit == TEMP_UNIT_F) {
+    int num = temp_c * 9;
+    return (num >= 0 ? (num + 2) : (num - 2)) / 5 + 32;
+  }
+  return temp_c;
 }
 
 static void draw_pixmap(GContext *ctx, const char **map, int rows,
@@ -490,7 +501,7 @@ static void draw_top_cell_at(GContext *ctx, int kind, int align, int y_center,
       break;
     case CELL_TEMP:
       if (s_temp_valid) {
-        snprintf(text, sizeof(text), "%d", s_temp);
+        snprintf(text, sizeof(text), "%d", display_temp(s_temp));
         degree = true;
       } else {
         snprintf(text, sizeof(text), "--");
@@ -908,9 +919,9 @@ static void draw_page_weather(GContext *ctx) {
     return;
   }
   char temp_str[12], hl[16], left[16], right[16];
-  snprintf(temp_str, sizeof(temp_str), "%d°", s_temp);
+  snprintf(temp_str, sizeof(temp_str), "%d°", display_temp(s_temp));
   if (s_hl_valid) {
-    snprintf(hl, sizeof(hl), "%d°/%d°", s_tlow, s_thigh);
+    snprintf(hl, sizeof(hl), "%d°/%d°", display_temp(s_tlow), display_temp(s_thigh));
   } else {
     snprintf(hl, sizeof(hl), "--/--");
   }
@@ -986,15 +997,17 @@ static void draw_page_trend(GContext *ctx, time_t now, struct tm *t) {
     if (tr[i] < tmin) { tmin = tr[i]; min_i = i; }
     if (tr[i] > tmax) { tmax = tr[i]; max_i = i; }
   }
-  int delta = tr[rem - 1] - tr[0];
+  int disp_min = display_temp(tmin);
+  int disp_max = display_temp(tmax);
+  int disp_delta = display_temp(tr[rem - 1]) - display_temp(tr[0]);
 
   // Dedicated header row above the curve: plain text directly on canvas,
   // zero opaque box behind labels.
   GFont f14b = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
-  char left[24], right[28];
-  if (delta > 0) snprintf(left, sizeof(left), "%dH +%d°", rem, delta);
-  else snprintf(left, sizeof(left), "%dH %d°", rem, delta);
-  snprintf(right, sizeof(right), "H %d°  L %d°", tmax, tmin);
+  char left[32], right[36];
+  if (disp_delta > 0) snprintf(left, sizeof(left), "%dH +%d°", rem, disp_delta);
+  else snprintf(left, sizeof(left), "%dH %d°", rem, disp_delta);
+  snprintf(right, sizeof(right), "H %d°  L %d°", disp_max, disp_min);
 #ifdef PBL_ROUND
   graphics_draw_text(ctx, left, f14b, GRect(38, 175, 76, 16),
                      GTextOverflowModeFill, GTextAlignmentLeft, NULL);
@@ -1721,6 +1734,13 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     s_wx_icon = (v == WX_STYLE_SOLID) ? WX_STYLE_SOLID : WX_STYLE_SWISS;
     persist_write_int(PERSIST_WX_ICON, s_wx_icon);
   }
+  if ((tp = dict_find(iter, MESSAGE_KEY_TempUnit))) {
+    int v = tuple_int(tp, s_temp_unit);
+    if (v == TEMP_UNIT_C || v == TEMP_UNIT_F) {
+      s_temp_unit = v;
+      persist_write_int(PERSIST_TEMP_UNIT, v);
+    }
+  }
   if ((tp = dict_find(iter, MESSAGE_KEY_ShowAlarm))) {
     int v = tuple_int(tp, s_show_alarm);
     s_show_alarm = (v != 0) ? 1 : 0;
@@ -1965,6 +1985,7 @@ static void init(void) {
   load_persist_int(PERSIST_STEP_GOAL, &s_step_goal, 1000, 50000, DEFAULT_STEP_GOAL);
   load_persist_int(PERSIST_DATE_FMT, &s_date_fmt, 0, DFMT_COUNT - 1, DFMT_WD_DM_DOT);
   load_persist_int(PERSIST_WX_ICON, &s_wx_icon, 0, WX_STYLE_COUNT - 1, WX_STYLE_SWISS);
+  load_persist_int(PERSIST_TEMP_UNIT, &s_temp_unit, TEMP_UNIT_C, TEMP_UNIT_F, TEMP_UNIT_C);
   load_persist_int(PERSIST_SHOW_ALARM, &s_show_alarm, 0, 1, 0);
   load_persist_int(PERSIST_COLOR_ACCENTS, &s_color_accents, 0, 1, 0);
   load_persist_int(PERSIST_INTRO_ANIM, &s_intro_anim, INTRO_ANIM_OFF, INTRO_ANIM_COUNT - 1, INTRO_ANIM_DOTBYDOT);
