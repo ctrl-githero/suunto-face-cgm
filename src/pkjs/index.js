@@ -4,6 +4,14 @@ var I18N = {
   zh: {
     heading: '颂拓 Core Like 表盘设置',
     submit: '保存',
+    sections: {
+      SecAppearance: '外观',
+      SecTopMid: '顶栏与主显示',
+      SecBottom: '信息页与轮换',
+      SecWeather: '天气',
+      SecIntro: '入场动画',
+      SecOther: '健康与其他'
+    },
     Lang: { label: '语言 / Language' },
     Style: {
       label: '表盘风格',
@@ -14,7 +22,7 @@ var I18N = {
       description: '开启后为趋势图填充、趋势极值、状态图标、进度条与告警添加克制仪器配色，默认纯黑白'
     },
     IntroAnim: {
-      label: '入场动画',
+      label: '动画效果',
       description: '仅在从系统菜单返回表盘时播放一次，不影响表盘内切页与走时',
       options: ['关', '点阵汇聚', '段码点亮', '点阵逐点']
     },
@@ -56,7 +64,7 @@ var I18N = {
       options: ['5 秒', '8 秒', '15 秒', '30 秒', '60 秒']
     },
     BottomPage: {
-      label: '默认 / 固定显示哪一页',
+      label: '默认 / 固定显示页',
       options: ['日期 (DATE)', '天气详情 (WEATHER)', '12小时温度趋势 (TREND)', '运动健康 (FIT)']
     },
     DateFmt: {
@@ -75,7 +83,7 @@ var I18N = {
       options: ['6,000 步', '8,000 步', '10,000 步', '12,000 步', '15,000 步']
     },
     WxIcon: {
-      label: '天气图标风格 (WEATHER 页)',
+      label: '天气图标风格',
       options: ['实心剪影风', '极简几何线条风']
     },
     TempUnit: {
@@ -89,6 +97,14 @@ var I18N = {
   en: {
     heading: 'Suunto Core Like Settings',
     submit: 'Save',
+    sections: {
+      SecAppearance: 'Appearance',
+      SecTopMid: 'Top Bar & Main Display',
+      SecBottom: 'Info Pages & Rotation',
+      SecWeather: 'Weather',
+      SecIntro: 'Intro Animation',
+      SecOther: 'Fitness & Other'
+    },
     Lang: { label: 'Language / 语言' },
     Style: {
       label: 'Theme',
@@ -99,7 +115,7 @@ var I18N = {
       description: 'Adds subtle instrument colors to trend area fill, trend markers, icons, progress bar, and alerts; monochrome by default.'
     },
     IntroAnim: {
-      label: 'Intro Animation',
+      label: 'Animation Style',
       description: 'Plays once when returning to the watchface from the system menu; does not affect in-face page switches.',
       options: ['Off', 'Dot Converge', 'Segment Light-Up', 'Dot by Dot']
     },
@@ -186,196 +202,262 @@ var clayConfig = [
   {
     type: 'heading',
     id: 'Heading',
+    size: 1,
     defaultValue: '颂拓 Core Like 表盘设置'
   },
   {
-    type: 'radiogroup',
-    messageKey: 'Lang',
-    defaultValue: 'zh',
-    label: '语言 / Language',
-    options: [
-      { label: '中文', value: 'zh' },
-      { label: 'English', value: 'en' }
+    type: 'section',
+    items: [
+      {
+        type: 'radiogroup',
+        messageKey: 'Lang',
+        defaultValue: 'zh',
+        label: '语言 / Language',
+        options: [
+          { label: '中文', value: 'zh' },
+          { label: 'English', value: 'en' }
+        ]
+      }
     ]
   },
   {
-    type: 'radiogroup',
-    messageKey: 'Style',
-    defaultValue: '0',
-    label: '表盘风格',
-    options: [
-      { label: '黑底', value: '0' },
-      { label: 'LCD 浅色', value: '1' }
+    type: 'section',
+    items: [
+      {
+        type: 'heading',
+        id: 'SecAppearance',
+        defaultValue: '外观'
+      },
+      {
+        type: 'radiogroup',
+        messageKey: 'Style',
+        defaultValue: '0',
+        label: '表盘风格',
+        options: [
+          { label: '黑底', value: '0' },
+          { label: 'LCD 浅色', value: '1' }
+        ]
+      },
+      {
+        type: 'toggle',
+        messageKey: 'ColorAccents',
+        defaultValue: false,
+        label: '彩色点缀',
+        description: '开启后为趋势图填充、趋势极值、状态图标、进度条与告警添加克制仪器配色，默认纯黑白'
+      },
+      {
+        type: 'radiogroup',
+        messageKey: 'TimeFmt',
+        defaultValue: '0',
+        label: '时间制式',
+        options: [
+          { label: '24 小时制', value: '0' },
+          { label: '12 小时制（AM / PM）', value: '1' }
+        ]
+      },
+      {
+        type: 'toggle',
+        messageKey: 'Blink',
+        defaultValue: false,
+        label: '冒号闪烁',
+        description: '开启后屏幕每秒刷新一次，耗电明显增加'
+      }
     ]
   },
   {
-    type: 'toggle',
-    messageKey: 'ColorAccents',
-    defaultValue: false,
-    label: '彩色点缀',
-    description: '开启后为趋势图填充、趋势极值、状态图标、进度条与告警添加克制仪器配色，默认纯黑白'
-  },
-  {
-    type: 'select',
-    messageKey: 'IntroAnim',
-    defaultValue: '3',
-    label: '入场动画',
-    description: '仅在从系统菜单返回表盘时播放一次，不影响表盘内切页与走时',
-    options: [
-      { label: '关', value: '0' },
-      { label: '点阵汇聚', value: '1' },
-      { label: '段码点亮', value: '2' },
-      { label: '点阵逐点', value: '3' }
+    type: 'section',
+    items: [
+      {
+        type: 'heading',
+        id: 'SecTopMid',
+        defaultValue: '顶栏与主显示'
+      },
+      {
+        type: 'select',
+        messageKey: 'Top1',
+        defaultValue: '0',
+        label: '顶部左格',
+        options: topOptions
+      },
+      {
+        type: 'select',
+        messageKey: 'Top2',
+        defaultValue: '1',
+        label: '顶部中格',
+        options: topOptions
+      },
+      {
+        type: 'select',
+        messageKey: 'Top3',
+        defaultValue: '2',
+        label: '顶部右格',
+        options: topOptions
+      },
+      {
+        type: 'select',
+        messageKey: 'Mid',
+        defaultValue: '0',
+        label: '中间大数字',
+        options: [
+          { label: '时间', value: '0' },
+          { label: '步数', value: '1' },
+          { label: '心率', value: '2' }
+        ]
+      }
     ]
   },
   {
-    type: 'radiogroup',
-    messageKey: 'TimeFmt',
-    defaultValue: '0',
-    label: '时间制式',
-    options: [
-      { label: '24 小时制', value: '0' },
-      { label: '12 小时制（AM / PM）', value: '1' }
+    type: 'section',
+    items: [
+      {
+        type: 'heading',
+        id: 'SecBottom',
+        defaultValue: '信息页与轮换'
+      },
+      {
+        type: 'radiogroup',
+        messageKey: 'BottomMode',
+        defaultValue: '0',
+        label: '底部功能区模式',
+        options: [
+          { label: '自动轮询切换', value: '0' },
+          { label: '固定显示单页', value: '1' },
+          { label: '默认首页（切页后自动返回）', value: '2' }
+        ]
+      },
+      {
+        type: 'select',
+        messageKey: 'BottomPage',
+        defaultValue: '0',
+        label: '默认 / 固定显示页',
+        options: [
+          { label: '日期 (DATE)', value: '0' },
+          { label: '天气详情 (WEATHER)', value: '1' },
+          { label: '12小时温度趋势 (TREND)', value: '2' },
+          { label: '运动健康 (FIT)', value: '3' }
+        ]
+      },
+      {
+        type: 'select',
+        messageKey: 'RotateSec',
+        defaultValue: '8',
+        label: '轮询 / 自动返回间隔',
+        description: '间隔越短，屏幕刷新越频繁，耗电越高；30 秒及以上影响很小',
+        options: [
+          { label: '5 秒', value: '5' },
+          { label: '8 秒', value: '8' },
+          { label: '15 秒', value: '15' },
+          { label: '30 秒', value: '30' },
+          { label: '60 秒', value: '60' }
+        ]
+      },
+      {
+        type: 'radiogroup',
+        messageKey: 'TapMode',
+        defaultValue: '1',
+        label: '甩腕 / 轻敲切页',
+        options: [
+          { label: '关闭', value: '0' },
+          { label: '单次甩腕 / 轻敲', value: '1' }
+        ]
+      },
+      {
+        type: 'select',
+        messageKey: 'DateFmt',
+        defaultValue: '2',
+        label: '日期显示格式 (DATE 页)',
+        options: [
+          { label: 'Sun 29.11.（颂拓原版：周几 日.月.）', value: '2' },
+          { label: 'Sun 11.29（周几 月.日）', value: '0' },
+          { label: '11.29 Sun（月.日 周几）', value: '1' },
+          { label: '29.11. Sun（日.月. 周几）', value: '3' },
+          { label: 'Sun 11-29（周几 月-日）', value: '4' },
+          { label: 'Sun 11/29（周几 月/日）', value: '5' }
+        ]
+      }
     ]
   },
   {
-    type: 'toggle',
-    messageKey: 'Blink',
-    defaultValue: false,
-    label: '冒号闪烁',
-    description: '开启后屏幕每秒刷新一次，耗电明显增加'
-  },
-  {
-    type: 'select',
-    messageKey: 'Top1',
-    defaultValue: '0',
-    label: '顶部左格',
-    options: topOptions
-  },
-  {
-    type: 'select',
-    messageKey: 'Top2',
-    defaultValue: '1',
-    label: '顶部中格',
-    options: topOptions
-  },
-  {
-    type: 'select',
-    messageKey: 'Top3',
-    defaultValue: '2',
-    label: '顶部右格',
-    options: topOptions
-  },
-  {
-    type: 'select',
-    messageKey: 'Mid',
-    defaultValue: '0',
-    label: '中间大数字',
-    options: [
-      { label: '时间', value: '0' },
-      { label: '步数', value: '1' },
-      { label: '心率', value: '2' }
+    type: 'section',
+    items: [
+      {
+        type: 'heading',
+        id: 'SecWeather',
+        defaultValue: '天气'
+      },
+      {
+        type: 'radiogroup',
+        messageKey: 'TempUnit',
+        defaultValue: '0',
+        label: '温度单位',
+        options: [
+          { label: '摄氏 (°C)', value: '0' },
+          { label: '华氏 (°F)', value: '1' }
+        ]
+      },
+      {
+        type: 'radiogroup',
+        messageKey: 'WxIcon',
+        defaultValue: '1',
+        label: '天气图标风格',
+        options: [
+          { label: '实心剪影风', value: '0' },
+          { label: '极简几何线条风', value: '1' }
+        ]
+      }
     ]
   },
   {
-    type: 'radiogroup',
-    messageKey: 'BottomMode',
-    defaultValue: '0',
-    label: '底部功能区模式',
-    options: [
-      { label: '自动轮询切换', value: '0' },
-      { label: '固定显示单页', value: '1' },
-      { label: '默认首页（切页后自动返回）', value: '2' }
+    type: 'section',
+    items: [
+      {
+        type: 'heading',
+        id: 'SecIntro',
+        defaultValue: '入场动画'
+      },
+      {
+        type: 'select',
+        messageKey: 'IntroAnim',
+        defaultValue: '3',
+        label: '动画效果',
+        description: '仅在从系统菜单返回表盘时播放一次，不影响表盘内切页与走时',
+        options: [
+          { label: '关', value: '0' },
+          { label: '点阵汇聚', value: '1' },
+          { label: '段码点亮', value: '2' },
+          { label: '点阵逐点', value: '3' }
+        ]
+      }
     ]
   },
   {
-    type: 'radiogroup',
-    messageKey: 'TapMode',
-    defaultValue: '1',
-    label: '甩腕 / 轻敲切页',
-    options: [
-      { label: '关闭', value: '0' },
-      { label: '单次甩腕 / 轻敲', value: '1' }
+    type: 'section',
+    items: [
+      {
+        type: 'heading',
+        id: 'SecOther',
+        defaultValue: '健康与其他'
+      },
+      {
+        type: 'select',
+        messageKey: 'StepGoal',
+        defaultValue: '10000',
+        label: '每日步数目标 (FIT 页)',
+        options: [
+          { label: '6,000 步', value: '6000' },
+          { label: '8,000 步', value: '8000' },
+          { label: '10,000 步', value: '10000' },
+          { label: '12,000 步', value: '12000' },
+          { label: '15,000 步', value: '15000' }
+        ]
+      },
+      {
+        type: 'toggle',
+        messageKey: 'ShowAlarm',
+        defaultValue: false,
+        label: '显示下一个闹钟 (FIT 页)'
+      }
     ]
-  },
-  {
-    type: 'select',
-    messageKey: 'RotateSec',
-    defaultValue: '8',
-    label: '轮询 / 自动返回间隔',
-    description: '间隔越短，屏幕刷新越频繁，耗电越高；30 秒及以上影响很小',
-    options: [
-      { label: '5 秒', value: '5' },
-      { label: '8 秒', value: '8' },
-      { label: '15 秒', value: '15' },
-      { label: '30 秒', value: '30' },
-      { label: '60 秒', value: '60' }
-    ]
-  },
-  {
-    type: 'select',
-    messageKey: 'BottomPage',
-    defaultValue: '0',
-    label: '默认 / 固定显示哪一页',
-    options: [
-      { label: '日期 (DATE)', value: '0' },
-      { label: '天气详情 (WEATHER)', value: '1' },
-      { label: '12小时温度趋势 (TREND)', value: '2' },
-      { label: '运动健康 (FIT)', value: '3' }
-    ]
-  },
-  {
-    type: 'select',
-    messageKey: 'DateFmt',
-    defaultValue: '2',
-    label: '日期显示格式 (DATE 页)',
-    options: [
-      { label: 'Sun 29.11.（颂拓原版：周几 日.月.）', value: '2' },
-      { label: 'Sun 11.29（周几 月.日）', value: '0' },
-      { label: '11.29 Sun（月.日 周几）', value: '1' },
-      { label: '29.11. Sun（日.月. 周几）', value: '3' },
-      { label: 'Sun 11-29（周几 月-日）', value: '4' },
-      { label: 'Sun 11/29（周几 月/日）', value: '5' }
-    ]
-  },
-  {
-    type: 'radiogroup',
-    messageKey: 'WxIcon',
-    defaultValue: '1',
-    label: '天气图标风格 (WEATHER 页)',
-    options: [
-      { label: '实心剪影风', value: '0' },
-      { label: '极简几何线条风', value: '1' }
-    ]
-  },
-  {
-    type: 'radiogroup',
-    messageKey: 'TempUnit',
-    defaultValue: '0',
-    label: '温度单位',
-    options: [
-      { label: '摄氏 (°C)', value: '0' },
-      { label: '华氏 (°F)', value: '1' }
-    ]
-  },
-  {
-    type: 'select',
-    messageKey: 'StepGoal',
-    defaultValue: '10000',
-    label: '每日步数目标 (FIT 页)',
-    options: [
-      { label: '6,000 步', value: '6000' },
-      { label: '8,000 步', value: '8000' },
-      { label: '10,000 步', value: '10000' },
-      { label: '12,000 步', value: '12000' },
-      { label: '15,000 步', value: '15000' }
-    ]
-  },
-  {
-    type: 'toggle',
-    messageKey: 'ShowAlarm',
-    defaultValue: false,
-    label: '显示下一个闹钟 (FIT 页)'
   },
   {
     type: 'submit',
@@ -395,11 +477,18 @@ function customClayFn() {
     if (heading && dict.heading) { heading.set(dict.heading); }
     var submit = clayConfig.getItemById('Submit');
     if (submit && dict.submit) { submit.set(dict.submit); }
+    if (dict.sections) {
+      var secIds = Object.keys(dict.sections);
+      for (var s = 0; s < secIds.length; s++) {
+        var secHeading = clayConfig.getItemById(secIds[s]);
+        if (secHeading) { secHeading.set(dict.sections[secIds[s]]); }
+      }
+    }
 
     var keys = Object.keys(dict);
     for (var k = 0; k < keys.length; k++) {
       var key = keys[k];
-      if (key === 'heading' || key === 'submit') { continue; }
+      if (key === 'heading' || key === 'submit' || key === 'sections') { continue; }
       var item = clayConfig.getItemByMessageKey(key);
       if (!item || !item.$element || !item.$element[0]) { continue; }
       var el = item.$element[0];
