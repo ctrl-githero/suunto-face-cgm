@@ -1,0 +1,1309 @@
+// Multilingual dictionary for the Suunto Core Like Clay settings menu.
+// Only affects the phone settings UI; the watchface display itself is unchanged.
+// English ('en') is the canonical fallback for any missing string.
+
+function topLabels(l1, l2, l3, opts) {
+  return {
+    Top1: { label: l1, options: opts },
+    Top2: { label: l2, options: opts },
+    Top3: { label: l3, options: opts }
+  };
+}
+
+function makeLocale(cfg) {
+  var tops = topLabels(cfg.top1, cfg.top2, cfg.top3, cfg.topOpts);
+  return {
+    heading: cfg.heading,
+    submit: cfg.submit,
+    sections: cfg.sections,
+    Lang: cfg.Lang,
+    Style: cfg.Style,
+    ColorAccents: cfg.ColorAccents,
+    IntroAnim: cfg.IntroAnim,
+    TimeFmt: cfg.TimeFmt,
+    Blink: cfg.Blink,
+    Top1: tops.Top1,
+    Top2: tops.Top2,
+    Top3: tops.Top3,
+    Mid: cfg.Mid,
+    BottomMode: cfg.BottomMode,
+    TapMode: cfg.TapMode,
+    RotateSec: cfg.RotateSec,
+    BottomPage: cfg.BottomPage,
+    DateFmt: cfg.DateFmt,
+    StepGoal: cfg.StepGoal,
+    WxIcon: cfg.WxIcon,
+    TempUnit: cfg.TempUnit,
+    ShowAlarm: cfg.ShowAlarm
+  };
+}
+
+var LANG_OPTIONS = [
+  { label: '简体中文', value: 'zh' },
+  { label: '繁體中文', value: 'zh-TW' },
+  { label: 'English', value: 'en' },
+  { label: '日本語', value: 'ja' },
+  { label: '한국어', value: 'ko' },
+  { label: 'Deutsch', value: 'de' },
+  { label: 'Français', value: 'fr' },
+  { label: 'Español', value: 'es' },
+  { label: 'Italiano', value: 'it' },
+  { label: 'Português', value: 'pt' },
+  { label: 'Nederlands', value: 'nl' },
+  { label: 'Русский', value: 'ru' },
+  { label: 'Suomi', value: 'fi' },
+  { label: 'Polski', value: 'pl' }
+];
+
+var I18N = {
+  zh: makeLocale({
+    heading: '颂拓 Core Like 表盘设置',
+    submit: '保存',
+    sections: {
+      SecAppearance: '外观',
+      SecTopMid: '顶栏与主显示',
+      SecBottom: '信息页与轮换',
+      SecWeather: '天气',
+      SecIntro: '入场动画',
+      SecOther: '健康与其他'
+    },
+    Lang: {
+      label: '菜单语言 / Menu Language',
+      description: '仅影响手机设置菜单的显示语言，不改变表盘本身'
+    },
+    Style: {
+      label: '表盘风格',
+      options: ['黑底', 'LCD 浅色']
+    },
+    ColorAccents: {
+      label: '彩色点缀',
+      description: '开启后为趋势图填充、趋势极值、状态图标、进度条与告警添加克制仪器配色，默认纯黑白'
+    },
+    IntroAnim: {
+      label: '动画效果',
+      description: '仅在从系统菜单返回表盘时播放一次，不影响表盘内切页与走时',
+      options: ['关', '点阵汇聚', '段码点亮', '点阵逐点']
+    },
+    TimeFmt: {
+      label: '时间制式',
+      options: ['24 小时制', '12 小时制（AM / PM）']
+    },
+    Blink: {
+      label: '冒号闪烁',
+      description: '开启后屏幕每秒刷新一次，耗电明显增加'
+    },
+    top1: '顶部左格',
+    top2: '顶部中格',
+    top3: '顶部右格',
+    topOpts: ['步数', '心率', '电量', '温度', '日期', '不显示'],
+    Mid: {
+      label: '中间大数字',
+      options: ['时间', '步数', '心率']
+    },
+    BottomMode: {
+      label: '底部功能区模式',
+      options: ['自动轮询切换', '固定显示单页', '默认首页（切页后自动返回）']
+    },
+    TapMode: {
+      label: '甩腕 / 轻敲切页',
+      options: ['关闭', '单次甩腕 / 轻敲']
+    },
+    RotateSec: {
+      label: '轮询 / 自动返回间隔',
+      description: '间隔越短，屏幕刷新越频繁，耗电越高；30 秒及以上影响很小',
+      options: ['5 秒', '8 秒', '15 秒', '30 秒', '60 秒']
+    },
+    BottomPage: {
+      label: '默认 / 固定显示页',
+      options: ['日期 (DATE)', '天气详情 (WEATHER)', '12小时温度趋势 (TREND)', '运动健康 (FIT)']
+    },
+    DateFmt: {
+      label: '日期显示格式 (DATE 页)',
+      options: [
+        'Sun 29.11.（颂拓原版：周几 日.月.）',
+        'Sun 11.29（周几 月.日）',
+        '11.29 Sun（月.日 周几）',
+        '29.11. Sun（日.月. 周几）',
+        'Sun 11-29（周几 月-日）',
+        'Sun 11/29（周几 月/日）'
+      ]
+    },
+    StepGoal: {
+      label: '每日步数目标 (FIT 页)',
+      options: ['6,000 步', '8,000 步', '10,000 步', '12,000 步', '15,000 步']
+    },
+    WxIcon: {
+      label: '天气图标风格',
+      options: ['实心剪影风', '极简几何线条风']
+    },
+    TempUnit: {
+      label: '温度单位',
+      options: ['摄氏 (°C)', '华氏 (°F)']
+    },
+    ShowAlarm: {
+      label: '显示下一个闹钟 (FIT 页)'
+    }
+  }),
+
+  'zh-TW': makeLocale({
+    heading: 'Suunto Core Like 錶面設定',
+    submit: '儲存',
+    sections: {
+      SecAppearance: '外觀',
+      SecTopMid: '頂欄與主顯示',
+      SecBottom: '資訊頁與輪換',
+      SecWeather: '天氣',
+      SecIntro: '入場動畫',
+      SecOther: '健康與其他'
+    },
+    Lang: {
+      label: '選單語言 / Menu Language',
+      description: '僅影響手機設定選單的顯示語言，不改變錶面本身'
+    },
+    Style: {
+      label: '錶面風格',
+      options: ['黑底', 'LCD 淺色']
+    },
+    ColorAccents: {
+      label: '彩色點綴',
+      description: '開啟後為趨勢圖填滿、極值標記、狀態圖示、進度條與警示增添克制儀器配色，預設純黑白'
+    },
+    IntroAnim: {
+      label: '動畫效果',
+      description: '僅在從系統選單返回錶面時播放一次，不影響錶面內切頁與走時',
+      options: ['關閉', '點陣匯聚', '段碼點亮', '點陣逐點']
+    },
+    TimeFmt: {
+      label: '時間制式',
+      options: ['24 小時制', '12 小時制（AM / PM）']
+    },
+    Blink: {
+      label: '冒號閃爍',
+      description: '開啟後螢幕每秒更新一次，耗電明顯增加'
+    },
+    top1: '頂部左格',
+    top2: '頂部中格',
+    top3: '頂部右格',
+    topOpts: ['步數', '心率', '電量', '溫度', '日期', '不顯示'],
+    Mid: {
+      label: '中央大數字',
+      options: ['時間', '步數', '心率']
+    },
+    BottomMode: {
+      label: '底部功能區模式',
+      options: ['自動輪換切換', '固定顯示單頁', '預設首頁（切頁後自動返回）']
+    },
+    TapMode: {
+      label: '甩腕 / 輕敲切頁',
+      options: ['關閉', '單次甩腕 / 輕敲']
+    },
+    RotateSec: {
+      label: '輪換 / 自動返回間隔',
+      description: '間隔越短，螢幕更新越頻繁，耗電越高；30 秒及以上影響很小',
+      options: ['5 秒', '8 秒', '15 秒', '30 秒', '60 秒']
+    },
+    BottomPage: {
+      label: '預設 / 固定顯示頁',
+      options: ['日期 (DATE)', '天氣詳情 (WEATHER)', '12小時溫度趨勢 (TREND)', '運動健康 (FIT)']
+    },
+    DateFmt: {
+      label: '日期顯示格式 (DATE 頁)',
+      options: [
+        'Sun 29.11.（Suunto 原版：週幾 日.月.）',
+        'Sun 11.29（週幾 月.日）',
+        '11.29 Sun（月.日 週幾）',
+        '29.11. Sun（日.月. 週幾）',
+        'Sun 11-29（週幾 月-日）',
+        'Sun 11/29（週幾 月/日）'
+      ]
+    },
+    StepGoal: {
+      label: '每日步數目標 (FIT 頁)',
+      options: ['6,000 步', '8,000 步', '10,000 步', '12,000 步', '15,000 步']
+    },
+    WxIcon: {
+      label: '天氣圖示風格',
+      options: ['實心剪影風', '極簡幾何線條風']
+    },
+    TempUnit: {
+      label: '溫度單位',
+      options: ['攝氏 (°C)', '華氏 (°F)']
+    },
+    ShowAlarm: {
+      label: '顯示下一個鬧鐘 (FIT 頁)'
+    }
+  }),
+
+  en: makeLocale({
+    heading: 'Suunto Core Like Settings',
+    submit: 'Save',
+    sections: {
+      SecAppearance: 'Appearance',
+      SecTopMid: 'Top Bar & Main Display',
+      SecBottom: 'Info Pages & Rotation',
+      SecWeather: 'Weather',
+      SecIntro: 'Intro Animation',
+      SecOther: 'Fitness & Other'
+    },
+    Lang: {
+      label: 'Menu Language',
+      description: 'Only changes the language of this settings menu; the watchface itself is not affected.'
+    },
+    Style: {
+      label: 'Theme',
+      options: ['Dark (Inverted)', 'Light LCD']
+    },
+    ColorAccents: {
+      label: 'Color Accents',
+      description: 'Adds subtle instrument colors to trend area fill, trend markers, icons, progress bar, and alerts; monochrome by default.'
+    },
+    IntroAnim: {
+      label: 'Animation Style',
+      description: 'Plays once when returning to the watchface from the system menu; does not affect in-face page switches.',
+      options: ['Off', 'Dot Converge', 'Segment Light-Up', 'Dot by Dot']
+    },
+    TimeFmt: {
+      label: 'Time Format',
+      options: ['24-Hour', '12-Hour (AM / PM)']
+    },
+    Blink: {
+      label: 'Blinking Colon',
+      description: 'When on, the screen refreshes every second — battery use increases noticeably.'
+    },
+    top1: 'Top Left',
+    top2: 'Top Center',
+    top3: 'Top Right',
+    topOpts: ['Steps', 'Heart Rate', 'Battery', 'Temperature', 'Date', 'None'],
+    Mid: {
+      label: 'Main Display',
+      options: ['Time', 'Steps', 'Heart Rate']
+    },
+    BottomMode: {
+      label: 'Bottom Deck Mode',
+      options: ['Auto Rotate', 'Fixed Page', 'Home Page (Auto Return)']
+    },
+    TapMode: {
+      label: 'Wrist Flick / Tap',
+      options: ['Off', 'Single Flick / Tap']
+    },
+    RotateSec: {
+      label: 'Rotate / Return Interval',
+      description: 'Shorter intervals refresh the screen more often and use more battery; 30s or longer has little impact.',
+      options: ['5 sec', '8 sec', '15 sec', '30 sec', '60 sec']
+    },
+    BottomPage: {
+      label: 'Default / Fixed Page',
+      options: ['Date (DATE)', 'Weather (WEATHER)', '12h Temp Trend (TREND)', 'Fitness (FIT)']
+    },
+    DateFmt: {
+      label: 'Date Format (DATE Page)',
+      options: [
+        'Sun 29.11. (Suunto Original)',
+        'Sun 11.29 (Wday M.D)',
+        '11.29 Sun (M.D Wday)',
+        '29.11. Sun (D.M. Wday)',
+        'Sun 11-29 (Wday M-D)',
+        'Sun 11/29 (Wday M/D)'
+      ]
+    },
+    StepGoal: {
+      label: 'Daily Step Goal (FIT Page)',
+      options: ['6,000 steps', '8,000 steps', '10,000 steps', '12,000 steps', '15,000 steps']
+    },
+    WxIcon: {
+      label: 'Weather Icon Style',
+      options: ['Solid Silhouette', 'Swiss Geometric']
+    },
+    TempUnit: {
+      label: 'Temperature Unit',
+      options: ['Celsius (°C)', 'Fahrenheit (°F)']
+    },
+    ShowAlarm: {
+      label: 'Show Next Alarm (FIT Page)'
+    }
+  }),
+
+  ja: makeLocale({
+    heading: 'Suunto Core Like 設定',
+    submit: '保存',
+    sections: {
+      SecAppearance: '外観',
+      SecTopMid: '上部バー・メイン表示',
+      SecBottom: '情報ページ・切替',
+      SecWeather: '天気',
+      SecIntro: '開始アニメーション',
+      SecOther: 'フィットネス・その他'
+    },
+    Lang: {
+      label: 'メニュー言語 / Menu Language',
+      description: 'この設定メニューの表示言語のみを変更します。ウォッチフェイス本体の表示は変わりません。'
+    },
+    Style: {
+      label: 'テーマ',
+      options: ['ダーク（反転）', 'ライト LCD']
+    },
+    ColorAccents: {
+      label: 'カラーアクセント',
+      description: 'トレンド塗りつぶし、極値マーカー、アイコン、進捗バー、警告に控えめな計器カラーを追加します（標準はモノクロ）。'
+    },
+    IntroAnim: {
+      label: 'アニメーション効果',
+      description: 'システムメニューからウォッチフェイスに戻る際に一度だけ再生されます。通常の時刻更新やページ切替には影響しません。',
+      options: ['オフ', 'ドット収束', 'セグメント点灯', 'ドット逐次点灯']
+    },
+    TimeFmt: {
+      label: '時刻形式',
+      options: ['24時間表示', '12時間表示（AM / PM）']
+    },
+    Blink: {
+      label: 'コロンの点滅',
+      description: 'オンにすると毎秒画面を更新するため、バッテリー消費が大幅に増えます。'
+    },
+    top1: '上部（左）',
+    top2: '上部（中央）',
+    top3: '上部（右）',
+    topOpts: ['歩数', '心拍数', 'バッテリー', '気温', '日付', '表示しない'],
+    Mid: {
+      label: '中央の大きな数字',
+      options: ['時刻', '歩数', '心拍数']
+    },
+    BottomMode: {
+      label: '下部パネルモード',
+      options: ['自動切替', '単一ページ固定', 'ホーム固定（切替後に自動復帰）']
+    },
+    TapMode: {
+      label: '手首フリック / タップ切替',
+      options: ['オフ', '1回フリック / タップ']
+    },
+    RotateSec: {
+      label: '自動切替 / 復帰間隔',
+      description: '間隔が短いほど更新回数が増え消費電力が上がります。30秒以上なら影響はわずかです。',
+      options: ['5秒', '8秒', '15秒', '30秒', '60秒']
+    },
+    BottomPage: {
+      label: '標準 / 固定表示ページ',
+      options: ['日付 (DATE)', '天気 (WEATHER)', '12時間気温推移 (TREND)', 'フィットネス (FIT)']
+    },
+    DateFmt: {
+      label: '日付形式 (DATE ページ)',
+      options: [
+        'Sun 29.11.（Suunto 標準）',
+        'Sun 11.29（曜 月.日）',
+        '11.29 Sun（月.日 曜）',
+        '29.11. Sun（日.月. 曜）',
+        'Sun 11-29（曜 月-日）',
+        'Sun 11/29（曜 月/日）'
+      ]
+    },
+    StepGoal: {
+      label: '1日の歩数目標 (FIT ページ)',
+      options: ['6,000 歩', '8,000 歩', '10,000 歩', '12,000 歩', '15,000 歩']
+    },
+    WxIcon: {
+      label: '天気アイコンスタイル',
+      options: ['シルエット（塗りつぶし）', 'スイス幾何学ライン']
+    },
+    TempUnit: {
+      label: '温度単位',
+      options: ['摂氏 (°C)', '華氏 (°F)']
+    },
+    ShowAlarm: {
+      label: '次のアラームを表示 (FIT ページ)'
+    }
+  }),
+
+  ko: makeLocale({
+    heading: 'Suunto Core Like 설정',
+    submit: '저장',
+    sections: {
+      SecAppearance: '외관',
+      SecTopMid: '상단 바 및 메인 표시',
+      SecBottom: '정보 페이지 및 전환',
+      SecWeather: '날씨',
+      SecIntro: '진입 애니메이션',
+      SecOther: '피트니스 및 기타'
+    },
+    Lang: {
+      label: '메뉴 언어 / Menu Language',
+      description: '이 설정 메뉴의 표시 언어만 변경되며 워치페이스 자체에는 영향을 주지 않습니다.'
+    },
+    Style: {
+      label: '테마',
+      options: ['다크 (반전)', '라이트 LCD']
+    },
+    ColorAccents: {
+      label: '컬러 포인트',
+      description: '트렌드 영역 채우기, 극값 표시, 아이콘, 진행률 바 및 경고에 절제된 계기판 색상을 추가합니다(기본은 흑백).'
+    },
+    IntroAnim: {
+      label: '애니메이션 효과',
+      description: '시스템 메뉴에서 워치페이스로 돌아올 때 한 번만 재생되며 일반 화면 전환에는 영향을 주지 않습니다.',
+      options: ['끄기', '도트 수렴', '세그먼트 점등', '도트 순차 점등']
+    },
+    TimeFmt: {
+      label: '시간 형식',
+      options: ['24시간제', '12시간제 (AM / PM)']
+    },
+    Blink: {
+      label: '콜론 깜박임',
+      description: '켜면 매초 화면을 새로 고치므로 배터리 소모가 눈에 띄게 증가합니다.'
+    },
+    top1: '상단 왼쪽',
+    top2: '상단 가운데',
+    top3: '상단 오른쪽',
+    topOpts: ['걸음 수', '심박수', '배터리', '기온', '날짜', '표시 안 함'],
+    Mid: {
+      label: '중앙 큰 숫자',
+      options: ['시간', '걸음 수', '심박수']
+    },
+    BottomMode: {
+      label: '하단 패널 모드',
+      options: ['자동 순환', '단일 페이지 고정', '홈 페이지 (전환 후 자동 복귀)']
+    },
+    TapMode: {
+      label: '손목 흔들기 / 탭 전환',
+      options: ['끄기', '1회 흔들기 / 탭']
+    },
+    RotateSec: {
+      label: '순환 / 자동 복귀 간격',
+      description: '간격이 짧을수록 화면 갱신이 잦아 배터리 소모가 늘어납니다. 30초 이상은 영향이 거의 없습니다.',
+      options: ['5초', '8초', '15초', '30초', '60초']
+    },
+    BottomPage: {
+      label: '기본 / 고정 표시 페이지',
+      options: ['날짜 (DATE)', '날씨 (WEATHER)', '12시간 기온 추세 (TREND)', '피트니스 (FIT)']
+    },
+    DateFmt: {
+      label: '날짜 형식 (DATE 페이지)',
+      options: [
+        'Sun 29.11. (Suunto 오리지널)',
+        'Sun 11.29 (요일 월.일)',
+        '11.29 Sun (월.일 요일)',
+        '29.11. Sun (일.월. 요일)',
+        'Sun 11-29 (요일 월-일)',
+        'Sun 11/29 (요일 월/일)'
+      ]
+    },
+    StepGoal: {
+      label: '일일 걸음 목표 (FIT 페이지)',
+      options: ['6,000보', '8,000보', '10,000보', '12,000보', '15,000보']
+    },
+    WxIcon: {
+      label: '날씨 아이콘 스타일',
+      options: ['솔리드 실루엣', '스위스 기하학 라인']
+    },
+    TempUnit: {
+      label: '온도 단위',
+      options: ['섭씨 (°C)', '화씨 (°F)']
+    },
+    ShowAlarm: {
+      label: '다음 알람 표시 (FIT 페이지)'
+    }
+  }),
+
+  de: makeLocale({
+    heading: 'Suunto Core Like Einstellungen',
+    submit: 'Speichern',
+    sections: {
+      SecAppearance: 'Darstellung',
+      SecTopMid: 'Obere Leiste & Hauptanzeige',
+      SecBottom: 'Infoseiten & Wechsel',
+      SecWeather: 'Wetter',
+      SecIntro: 'Eingangsanimation',
+      SecOther: 'Fitness & Weiteres'
+    },
+    Lang: {
+      label: 'Menüsprache / Menu Language',
+      description: 'Ändert nur die Sprache dieses Einstellungsmenüs; das Zifferblatt selbst bleibt unverändert.'
+    },
+    Style: {
+      label: 'Design',
+      options: ['Dunkel (Invertiert)', 'Helles LCD']
+    },
+    ColorAccents: {
+      label: 'Farbakzente',
+      description: 'Fügt dezente Instrumentenfarben für Trendfläche, Extrempunkte, Symbole, Fortschrittsbalken und Warnungen hinzu; standardmäßig monochrom.'
+    },
+    IntroAnim: {
+      label: 'Animationseffekt',
+      description: 'Wird nur einmal beim Zurückkehren aus dem Systemmenü abgespielt; beeinflusst keine Seitenwechsel im Zifferblatt.',
+      options: ['Aus', 'Punkt-Sweep', 'Segment-Aufbau', 'Punkt für Punkt']
+    },
+    TimeFmt: {
+      label: 'Zeitformat',
+      options: ['24 Stunden', '12 Stunden (AM / PM)']
+    },
+    Blink: {
+      label: 'Blinkender Doppelpunkt',
+      description: 'Aktualisiert das Display jede Sekunde — erhöht den Akkuverbrauch spürbar.'
+    },
+    top1: 'Oben links',
+    top2: 'Oben Mitte',
+    top3: 'Oben rechts',
+    topOpts: ['Schritte', 'Herzfrequenz', 'Akku', 'Temperatur', 'Datum', 'Ausblenden'],
+    Mid: {
+      label: 'Hauptanzeige',
+      options: ['Uhrzeit', 'Schritte', 'Herzfrequenz']
+    },
+    BottomMode: {
+      label: 'Modus der unteren Anzeige',
+      options: ['Automatischer Wechsel', 'Feste Seite', 'Startseite (automatisch zurück)']
+    },
+    TapMode: {
+      label: 'Handgelenksdreh / Tippen',
+      options: ['Aus', 'Einfach drehen / tippen']
+    },
+    RotateSec: {
+      label: 'Wechsel- / Rückkehrintervall',
+      description: 'Kürzere Intervalle aktualisieren häufiger und brauchen mehr Akku; ab 30 Sek. kaum Auswirkung.',
+      options: ['5 Sek.', '8 Sek.', '15 Sek.', '30 Sek.', '60 Sek.']
+    },
+    BottomPage: {
+      label: 'Standard- / Feste Seite',
+      options: ['Datum (DATE)', 'Wetter (WEATHER)', '12h-Temperaturtrend (TREND)', 'Fitness (FIT)']
+    },
+    DateFmt: {
+      label: 'Datumsformat (DATE-Seite)',
+      options: [
+        'Sun 29.11. (Suunto Original)',
+        'Sun 11.29 (Tag M.T)',
+        '11.29 Sun (M.T Tag)',
+        '29.11. Sun (T.M. Tag)',
+        'Sun 11-29 (Tag M-T)',
+        'Sun 11/29 (Tag M/T)'
+      ]
+    },
+    StepGoal: {
+      label: 'Tägliches Schrittziel (FIT-Seite)',
+      options: ['6.000 Schritte', '8.000 Schritte', '10.000 Schritte', '12.000 Schritte', '15.000 Schritte']
+    },
+    WxIcon: {
+      label: 'Wettersymbol-Stil',
+      options: ['Gefüllte Silhouette', 'Geometrische Linien']
+    },
+    TempUnit: {
+      label: 'Temperatureinheit',
+      options: ['Celsius (°C)', 'Fahrenheit (°F)']
+    },
+    ShowAlarm: {
+      label: 'Nächsten Wecker anzeigen (FIT-Seite)'
+    }
+  }),
+
+  fr: makeLocale({
+    heading: 'Paramètres Suunto Core Like',
+    submit: 'Enregistrer',
+    sections: {
+      SecAppearance: 'Apparence',
+      SecTopMid: 'Barre supérieure & Affichage principal',
+      SecBottom: 'Pages d’info & Rotation',
+      SecWeather: 'Météo',
+      SecIntro: 'Animation d’entrée',
+      SecOther: 'Forme & Autres'
+    },
+    Lang: {
+      label: 'Langue du menu / Menu Language',
+      description: 'Modifie uniquement la langue de ce menu de réglages ; le cadran lui-même n’est pas affecté.'
+    },
+    Style: {
+      label: 'Thème',
+      options: ['Sombre (Inversé)', 'LCD clair']
+    },
+    ColorAccents: {
+      label: 'Touches de couleur',
+      description: 'Ajoute des couleurs d’instrument sobres au graphique de tendance, marqueurs, icônes, barre de progression et alertes ; monochrome par défaut.'
+    },
+    IntroAnim: {
+      label: 'Style d’animation',
+      description: 'Joue une seule fois en revenant du menu système ; sans effet sur les changements de page internes.',
+      options: ['Désactivée', 'Balayage de points', 'Segments progressifs', 'Point par point']
+    },
+    TimeFmt: {
+      label: 'Format de l’heure',
+      options: ['24 heures', '12 heures (AM / PM)']
+    },
+    Blink: {
+      label: 'Deux-points clignotants',
+      description: 'Rafraîchit l’écran chaque seconde — augmente sensiblement la consommation de batterie.'
+    },
+    top1: 'Haut gauche',
+    top2: 'Haut centre',
+    top3: 'Haut droite',
+    topOpts: ['Pas', 'Fréquence cardiaque', 'Batterie', 'Température', 'Date', 'Aucun'],
+    Mid: {
+      label: 'Affichage principal',
+      options: ['Heure', 'Pas', 'Fréquence cardiaque']
+    },
+    BottomMode: {
+      label: 'Mode de la zone inférieure',
+      options: ['Rotation automatique', 'Page fixe', 'Page d’accueil (retour auto)']
+    },
+    TapMode: {
+      label: 'Poignet / Tapotement',
+      options: ['Désactivé', 'Un geste / tapotement']
+    },
+    RotateSec: {
+      label: 'Intervalle de rotation / retour',
+      description: 'Des intervalles courts rafraîchissent plus souvent et consomment davantage ; 30 s ou plus ont peu d’impact.',
+      options: ['5 s', '8 s', '15 s', '30 s', '60 s']
+    },
+    BottomPage: {
+      label: 'Page par défaut / fixe',
+      options: ['Date (DATE)', 'Météo (WEATHER)', 'Tendance 12h (TREND)', 'Forme (FIT)']
+    },
+    DateFmt: {
+      label: 'Format de date (page DATE)',
+      options: [
+        'Sun 29.11. (Suunto original)',
+        'Sun 11.29 (Jour M.J)',
+        '11.29 Sun (M.J Jour)',
+        '29.11. Sun (J.M. Jour)',
+        'Sun 11-29 (Jour M-J)',
+        'Sun 11/29 (Jour M/J)'
+      ]
+    },
+    StepGoal: {
+      label: 'Objectif de pas quotidien (page FIT)',
+      options: ['6 000 pas', '8 000 pas', '10 000 pas', '12 000 pas', '15 000 pas']
+    },
+    WxIcon: {
+      label: 'Style d’icônes météo',
+      options: ['Silhouette pleine', 'Lignes géométriques']
+    },
+    TempUnit: {
+      label: 'Unité de température',
+      options: ['Celsius (°C)', 'Fahrenheit (°F)']
+    },
+    ShowAlarm: {
+      label: 'Afficher la prochaine alarme (page FIT)'
+    }
+  }),
+
+  es: makeLocale({
+    heading: 'Ajustes de Suunto Core Like',
+    submit: 'Guardar',
+    sections: {
+      SecAppearance: 'Apariencia',
+      SecTopMid: 'Barra superior y pantalla principal',
+      SecBottom: 'Páginas de info y rotación',
+      SecWeather: 'Clima',
+      SecIntro: 'Animación de entrada',
+      SecOther: 'Actividad y otros'
+    },
+    Lang: {
+      label: 'Idioma del menú / Menu Language',
+      description: 'Solo cambia el idioma de este menú de ajustes; la esfera del reloj no se modifica.'
+    },
+    Style: {
+      label: 'Tema',
+      options: ['Oscuro (Invertido)', 'LCD claro']
+    },
+    ColorAccents: {
+      label: 'Acentos de color',
+      description: 'Añade colores sobrios de instrumento al relleno de tendencia, extremos, iconos, barra de progreso y alertas; monocromo por defecto.'
+    },
+    IntroAnim: {
+      label: 'Estilo de animación',
+      description: 'Se reproduce una sola vez al volver desde el menú del sistema; no afecta al cambio de páginas.',
+      options: ['Desactivada', 'Barrido de puntos', 'Encendido por segmentos', 'Punto por punto']
+    },
+    TimeFmt: {
+      label: 'Formato de hora',
+      options: ['24 horas', '12 horas (AM / PM)']
+    },
+    Blink: {
+      label: 'Dos puntos parpadeantes',
+      description: 'Actualiza la pantalla cada segundo; aumenta notablemente el consumo de batería.'
+    },
+    top1: 'Superior izquierda',
+    top2: 'Superior centro',
+    top3: 'Superior derecha',
+    topOpts: ['Pasos', 'Frecuencia cardíaca', 'Batería', 'Temperatura', 'Fecha', 'Ninguno'],
+    Mid: {
+      label: 'Pantalla principal',
+      options: ['Hora', 'Pasos', 'Frecuencia cardíaca']
+    },
+    BottomMode: {
+      label: 'Modo del panel inferior',
+      options: ['Rotación automática', 'Página fija', 'Página inicial (retorno auto)']
+    },
+    TapMode: {
+      label: 'Giro de muñeca / Toque',
+      options: ['Desactivado', 'Un giro / toque']
+    },
+    RotateSec: {
+      label: 'Intervalo de rotación / retorno',
+      description: 'Intervalos más cortos actualizan más y gastan más batería; 30 s o más apenas influyen.',
+      options: ['5 s', '8 s', '15 s', '30 s', '60 s']
+    },
+    BottomPage: {
+      label: 'Página predeterminada / fija',
+      options: ['Fecha (DATE)', 'Clima (WEATHER)', 'Tendencia 12h (TREND)', 'Actividad (FIT)']
+    },
+    DateFmt: {
+      label: 'Formato de fecha (página DATE)',
+      options: [
+        'Sun 29.11. (Suunto original)',
+        'Sun 11.29 (Día M.D)',
+        '11.29 Sun (M.D Día)',
+        '29.11. Sun (D.M. Día)',
+        'Sun 11-29 (Día M-D)',
+        'Sun 11/29 (Día M/D)'
+      ]
+    },
+    StepGoal: {
+      label: 'Objetivo diario de pasos (página FIT)',
+      options: ['6.000 pasos', '8.000 pasos', '10.000 pasos', '12.000 pasos', '15.000 pasos']
+    },
+    WxIcon: {
+      label: 'Estilo de iconos del clima',
+      options: ['Silueta sólida', 'Líneas geométricas']
+    },
+    TempUnit: {
+      label: 'Unidad de temperatura',
+      options: ['Celsius (°C)', 'Fahrenheit (°F)']
+    },
+    ShowAlarm: {
+      label: 'Mostrar próxima alarma (página FIT)'
+    }
+  }),
+
+  it: makeLocale({
+    heading: 'Impostazioni Suunto Core Like',
+    submit: 'Salva',
+    sections: {
+      SecAppearance: 'Aspetto',
+      SecTopMid: 'Barra superiore e display principale',
+      SecBottom: 'Pagine info e rotazione',
+      SecWeather: 'Meteo',
+      SecIntro: 'Animazione di ingresso',
+      SecOther: 'Fitness e altro'
+    },
+    Lang: {
+      label: 'Lingua del menu / Menu Language',
+      description: 'Cambia solo la lingua di questo menu impostazioni; il quadrante non viene modificato.'
+    },
+    Style: {
+      label: 'Tema',
+      options: ['Scuro (Invertito)', 'LCD chiaro']
+    },
+    ColorAccents: {
+      label: 'Accenti colore',
+      description: 'Aggiunge colori strumento discreti a grafico trend, estremi, icone, barra di avanzamento e avvisi; monocromatico di default.'
+    },
+    IntroAnim: {
+      label: 'Stile animazione',
+      description: 'Riproduce una volta rientrando dal menu di sistema; non influisce sui cambi pagina.',
+      options: ['Disattiva', 'Convergenza punti', 'Accensione segmenti', 'Punto per punto']
+    },
+    TimeFmt: {
+      label: 'Formato ora',
+      options: ['24 ore', '12 ore (AM / PM)']
+    },
+    Blink: {
+      label: 'Due punti lampeggianti',
+      description: 'Aggiorna lo schermo ogni secondo — aumenta sensibilmente il consumo della batteria.'
+    },
+    top1: 'In alto a sinistra',
+    top2: 'In alto al centro',
+    top3: 'In alto a destra',
+    topOpts: ['Passi', 'Battito cardiaco', 'Batteria', 'Temperatura', 'Data', 'Nessuno'],
+    Mid: {
+      label: 'Display principale',
+      options: ['Ora', 'Passi', 'Battito cardiaco']
+    },
+    BottomMode: {
+      label: 'Modalità pannello inferiore',
+      options: ['Rotazione automatica', 'Pagina fissa', 'Pagina home (ritorno auto)']
+    },
+    TapMode: {
+      label: 'Rotazione polso / Tocco',
+      options: ['Disattivo', 'Singolo gesto / tocco']
+    },
+    RotateSec: {
+      label: 'Intervallo rotazione / ritorno',
+      description: 'Intervalli più brevi aggiornano più spesso e consumano di più; da 30 s in su l’impatto è minimo.',
+      options: ['5 sec', '8 sec', '15 sec', '30 sec', '60 sec']
+    },
+    BottomPage: {
+      label: 'Pagina predefinita / fissa',
+      options: ['Data (DATE)', 'Meteo (WEATHER)', 'Trend 12h (TREND)', 'Fitness (FIT)']
+    },
+    DateFmt: {
+      label: 'Formato data (pagina DATE)',
+      options: [
+        'Sun 29.11. (Suunto originale)',
+        'Sun 11.29 (Giorno M.G)',
+        '11.29 Sun (M.G Giorno)',
+        '29.11. Sun (G.M. Giorno)',
+        'Sun 11-29 (Giorno M-G)',
+        'Sun 11/29 (Giorno M/G)'
+      ]
+    },
+    StepGoal: {
+      label: 'Obiettivo passi giornaliero (pagina FIT)',
+      options: ['6.000 passi', '8.000 passi', '10.000 passi', '12.000 passi', '15.000 passi']
+    },
+    WxIcon: {
+      label: 'Stile icone meteo',
+      options: ['Silhouette piena', 'Linee geometriche']
+    },
+    TempUnit: {
+      label: 'Unità di temperatura',
+      options: ['Celsius (°C)', 'Fahrenheit (°F)']
+    },
+    ShowAlarm: {
+      label: 'Mostra prossima sveglia (pagina FIT)'
+    }
+  }),
+
+  pt: makeLocale({
+    heading: 'Configurações Suunto Core Like',
+    submit: 'Salvar',
+    sections: {
+      SecAppearance: 'Aparência',
+      SecTopMid: 'Barra superior e tela principal',
+      SecBottom: 'Páginas de info e rotação',
+      SecWeather: 'Clima',
+      SecIntro: 'Animação de entrada',
+      SecOther: 'Atividade e outros'
+    },
+    Lang: {
+      label: 'Idioma do menu / Menu Language',
+      description: 'Altera apenas o idioma deste menu de configurações; o mostrador do relógio não é alterado.'
+    },
+    Style: {
+      label: 'Tema',
+      options: ['Escuro (Invertido)', 'LCD claro']
+    },
+    ColorAccents: {
+      label: 'Detalhes em cor',
+      description: 'Adiciona cores sutis de instrumento ao gráfico de tendência, marcadores, ícones, barra de progresso e alertas; monocromático por padrão.'
+    },
+    IntroAnim: {
+      label: 'Estilo da animação',
+      description: 'Executa uma vez ao retornar do menu do sistema; não afeta a troca interna de páginas.',
+      options: ['Desativada', 'Varredura de pontos', 'Acendimento por segmentos', 'Ponto a ponto']
+    },
+    TimeFmt: {
+      label: 'Formato de hora',
+      options: ['24 horas', '12 horas (AM / PM)']
+    },
+    Blink: {
+      label: 'Dois-pontos piscando',
+      description: 'Atualiza a tela a cada segundo — aumenta visivelmente o consumo de bateria.'
+    },
+    top1: 'Topo esquerda',
+    top2: 'Topo centro',
+    top3: 'Topo direita',
+    topOpts: ['Passos', 'Batimentos', 'Bateria', 'Temperatura', 'Data', 'Nenhum'],
+    Mid: {
+      label: 'Exibição principal',
+      options: ['Hora', 'Passos', 'Batimentos']
+    },
+    BottomMode: {
+      label: 'Modo do painel inferior',
+      options: ['Rotação automática', 'Página fixa', 'Página inicial (retorno auto)']
+    },
+    TapMode: {
+      label: 'Giro de pulso / Toque',
+      options: ['Desativado', 'Um giro / toque']
+    },
+    RotateSec: {
+      label: 'Intervalo de rotação / retorno',
+      description: 'Intervalos menores atualizam mais e gastam mais bateria; 30 s ou mais têm pouco impacto.',
+      options: ['5 seg', '8 seg', '15 seg', '30 seg', '60 seg']
+    },
+    BottomPage: {
+      label: 'Página padrão / fixa',
+      options: ['Data (DATE)', 'Clima (WEATHER)', 'Tendência 12h (TREND)', 'Atividade (FIT)']
+    },
+    DateFmt: {
+      label: 'Formato de data (página DATE)',
+      options: [
+        'Sun 29.11. (Suunto original)',
+        'Sun 11.29 (Dia M.D)',
+        '11.29 Sun (M.D Dia)',
+        '29.11. Sun (D.M. Dia)',
+        'Sun 11-29 (Dia M-D)',
+        'Sun 11/29 (Dia M/D)'
+      ]
+    },
+    StepGoal: {
+      label: 'Meta diária de passos (página FIT)',
+      options: ['6.000 passos', '8.000 passos', '10.000 passos', '12.000 passos', '15.000 passos']
+    },
+    WxIcon: {
+      label: 'Estilo dos ícones do clima',
+      options: ['Silhueta sólida', 'Linhas geométricas']
+    },
+    TempUnit: {
+      label: 'Unidade de temperatura',
+      options: ['Celsius (°C)', 'Fahrenheit (°F)']
+    },
+    ShowAlarm: {
+      label: 'Mostrar próximo alarme (página FIT)'
+    }
+  }),
+
+  nl: makeLocale({
+    heading: 'Suunto Core Like Instellingen',
+    submit: 'Opslaan',
+    sections: {
+      SecAppearance: 'Weergave',
+      SecTopMid: 'Bovenbalk & Hoofddisplay',
+      SecBottom: 'Infopagina’s & Rotatie',
+      SecWeather: 'Weer',
+      SecIntro: 'Intro-animatie',
+      SecOther: 'Fitness & Overig'
+    },
+    Lang: {
+      label: 'Menutaal / Menu Language',
+      description: 'Wijzigt alleen de taal van dit instellingenmenu; de wijzerplaat zelf verandert niet.'
+    },
+    Style: {
+      label: 'Thema',
+      options: ['Donker (Geïnverteerd)', 'Licht LCD']
+    },
+    ColorAccents: {
+      label: 'Kleuraccenten',
+      description: 'Voegt subtiele instrumentkleuren toe aan trendvlak, uitersten, pictogrammen, voortgangsbalk en meldingen; standaard zwart-wit.'
+    },
+    IntroAnim: {
+      label: 'Animatiestijl',
+      description: 'Speelt eenmaal af bij terugkeer uit het systeemmenu; heeft geen invloed op paginawissels.',
+      options: ['Uit', 'Punt-veeg', 'Segment-opbouw', 'Punt voor punt']
+    },
+    TimeFmt: {
+      label: 'Tijdnotatie',
+      options: ['24-uurs', '12-uurs (AM / PM)']
+    },
+    Blink: {
+      label: 'Knipperende dubbele punt',
+      description: 'Ververst het scherm elke seconde — verhoogt het batterijverbruik merkbaar.'
+    },
+    top1: 'Linksboven',
+    top2: 'Middenboven',
+    top3: 'Rechtsboven',
+    topOpts: ['Stappen', 'Hartslag', 'Batterij', 'Temperatuur', 'Datum', 'Geen'],
+    Mid: {
+      label: 'Hoofddisplay',
+      options: ['Tijd', 'Stappen', 'Hartslag']
+    },
+    BottomMode: {
+      label: 'Onderste paneelmodus',
+      options: ['Automatisch wisselen', 'Vaste pagina', 'Startpagina (auto terug)']
+    },
+    TapMode: {
+      label: 'Polsbeweging / Tikken',
+      options: ['Uit', 'Eenmaal draaien / tikken']
+    },
+    RotateSec: {
+      label: 'Wissel- / terugkeerinterval',
+      description: 'Kortere intervallen verversen vaker en gebruiken meer batterij; 30 sec of langer heeft weinig invloed.',
+      options: ['5 sec', '8 sec', '15 sec', '30 sec', '60 sec']
+    },
+    BottomPage: {
+      label: 'Standaard / vaste pagina',
+      options: ['Datum (DATE)', 'Weer (WEATHER)', '12u-temperatuurtrend (TREND)', 'Fitness (FIT)']
+    },
+    DateFmt: {
+      label: 'Datumnotatie (DATE-pagina)',
+      options: [
+        'Sun 29.11. (Suunto origineel)',
+        'Sun 11.29 (Dag M.D)',
+        '11.29 Sun (M.D Dag)',
+        '29.11. Sun (D.M. Dag)',
+        'Sun 11-29 (Dag M-D)',
+        'Sun 11/29 (Dag M/D)'
+      ]
+    },
+    StepGoal: {
+      label: 'Dagelijks stappendoel (FIT-pagina)',
+      options: ['6.000 stappen', '8.000 stappen', '10.000 stappen', '12.000 stappen', '15.000 stappen']
+    },
+    WxIcon: {
+      label: 'Stijl weerpictogrammen',
+      options: ['Gevuld silhouet', 'Geometrische lijnen']
+    },
+    TempUnit: {
+      label: 'Temperatuureenheid',
+      options: ['Celsius (°C)', 'Fahrenheit (°F)']
+    },
+    ShowAlarm: {
+      label: 'Volgende wekker tonen (FIT-pagina)'
+    }
+  }),
+
+  ru: makeLocale({
+    heading: 'Настройки Suunto Core Like',
+    submit: 'Сохранить',
+    sections: {
+      SecAppearance: 'Внешний вид',
+      SecTopMid: 'Верхняя строка и главный экран',
+      SecBottom: 'Инфо-страницы и смена',
+      SecWeather: 'Погода',
+      SecIntro: 'Анимация входа',
+      SecOther: 'Фитнес и прочее'
+    },
+    Lang: {
+      label: 'Язык меню / Menu Language',
+      description: 'Меняет только язык этого меню настроек; сам циферблат не изменяется.'
+    },
+    Style: {
+      label: 'Тема',
+      options: ['Тёмная (инверсная)', 'Светлый LCD']
+    },
+    ColorAccents: {
+      label: 'Цветовые акценты',
+      description: 'Добавляет сдержанные приборные цвета для заливки тренда, экстремумов, значков, шкалы прогресса и предупреждений; по умолчанию монохром.'
+    },
+    IntroAnim: {
+      label: 'Эффект анимации',
+      description: 'Проигрывается один раз при возврате из системного меню; не влияет на переключение страниц.',
+      options: ['Выкл', 'Сборка точками', 'Зажигание сегментов', 'Точка за точкой']
+    },
+    TimeFmt: {
+      label: 'Формат времени',
+      options: ['24 часа', '12 часов (AM / PM)']
+    },
+    Blink: {
+      label: 'Мигающее двоеточие',
+      description: 'Обновляет экран каждую секунду — заметно увеличивает расход батареи.'
+    },
+    top1: 'Верх слева',
+    top2: 'Верх по центру',
+    top3: 'Верх справа',
+    topOpts: ['Шаги', 'Пульс', 'Батарея', 'Температура', 'Дата', 'Скрыть'],
+    Mid: {
+      label: 'Крупные цифры',
+      options: ['Время', 'Шаги', 'Пульс']
+    },
+    BottomMode: {
+      label: 'Режим нижней панели',
+      options: ['Автопереключение', 'Фиксированная страница', 'Главная (автовозврат)']
+    },
+    TapMode: {
+      label: 'Взмах / постукивание',
+      options: ['Выкл', 'Одиночный взмах / касание']
+    },
+    RotateSec: {
+      label: 'Интервал смены / возврата',
+      description: 'Чем короче интервал, тем чаще обновление экрана и выше расход заряда; от 30 сек влияние минимально.',
+      options: ['5 сек', '8 сек', '15 сек', '30 сек', '60 сек']
+    },
+    BottomPage: {
+      label: 'Основная / фиксированная страница',
+      options: ['Дата (DATE)', 'Погода (WEATHER)', 'Тренд темп. 12ч (TREND)', 'Фитнес (FIT)']
+    },
+    DateFmt: {
+      label: 'Формат даты (страница DATE)',
+      options: [
+        'Sun 29.11. (оригинал Suunto)',
+        'Sun 11.29 (День М.Д)',
+        '11.29 Sun (М.Д День)',
+        '29.11. Sun (Д.М. День)',
+        'Sun 11-29 (День М-Д)',
+        'Sun 11/29 (День М/Д)'
+      ]
+    },
+    StepGoal: {
+      label: 'Дневная цель шагов (страница FIT)',
+      options: ['6 000 шагов', '8 000 шагов', '10 000 шагов', '12 000 шагов', '15 000 шагов']
+    },
+    WxIcon: {
+      label: 'Стиль значков погоды',
+      options: ['Сплошной силуэт', 'Геометрические линии']
+    },
+    TempUnit: {
+      label: 'Единица температуры',
+      options: ['Цельсий (°C)', 'Фаренгейт (°F)']
+    },
+    ShowAlarm: {
+      label: 'Показать ближайший будильник (FIT)'
+    }
+  }),
+
+  fi: makeLocale({
+    heading: 'Suunto Core Like -asetukset',
+    submit: 'Tallenna',
+    sections: {
+      SecAppearance: 'Ulkoasu',
+      SecTopMid: 'Ylärivi ja päänäyttö',
+      SecBottom: 'Tietosivut ja vaihto',
+      SecWeather: 'Sää',
+      SecIntro: 'Aloitusanimaatio',
+      SecOther: 'Aktiivisuus ja muut'
+    },
+    Lang: {
+      label: 'Valikon kieli / Menu Language',
+      description: 'Muuttaa vain tämän asetusvalikon kielen; itse kellotaulu ei muutu.'
+    },
+    Style: {
+      label: 'Teema',
+      options: ['Tumma (Käänteinen)', 'Vaalea LCD']
+    },
+    ColorAccents: {
+      label: 'Värikorostukset',
+      description: 'Lisää hillityt mittarivärit trenditäyttöön, ääripisteisiin, kuvakkeisiin, edistymispalkkiin ja hälytyksiin; oletuksena mustavalkoinen.'
+    },
+    IntroAnim: {
+      label: 'Animaatiotyyli',
+      description: 'Toistetaan kerran palattaessa järjestelmävalikosta; ei vaikuta kellotaulun sivunvaihtoihin.',
+      options: ['Pois', 'Pistepyyhkäisy', 'Segmenttisytytys', 'Piste pisteeltä']
+    },
+    TimeFmt: {
+      label: 'Ajan muoto',
+      options: ['24 tuntia', '12 tuntia (AM / PM)']
+    },
+    Blink: {
+      label: 'Vilkkuva kaksoispiste',
+      description: 'Päivittää näytön joka sekunti — lisää akun kulutusta huomattavasti.'
+    },
+    top1: 'Ylhäällä vasen',
+    top2: 'Ylhäällä keski',
+    top3: 'Ylhäällä oikea',
+    topOpts: ['Askeleet', 'Syke', 'Akku', 'Lämpötila', 'Päivämäärä', 'Ei mitään'],
+    Mid: {
+      label: 'Päänäyttö',
+      options: ['Aika', 'Askeleet', 'Syke']
+    },
+    BottomMode: {
+      label: 'Alapaneelin tila',
+      options: ['Automaattinen kierto', 'Kiinteä sivu', 'Kotisivu (automaattinen paluu)']
+    },
+    TapMode: {
+      label: 'Ranneliike / Napautus',
+      options: ['Pois', 'Yksi heilautus / napautus']
+    },
+    RotateSec: {
+      label: 'Vaihto- / paluuväli',
+      description: 'Lyhyempi väli päivittää näyttöä tiheämmin ja kuluttaa enemmän akkua; vähintään 30 s vaikuttaa vain vähän.',
+      options: ['5 s', '8 s', '15 s', '30 s', '60 s']
+    },
+    BottomPage: {
+      label: 'Oletus- / kiinteä sivu',
+      options: ['Päivämäärä (DATE)', 'Sää (WEATHER)', '12 h lämpötilatrendi (TREND)', 'Aktiivisuus (FIT)']
+    },
+    DateFmt: {
+      label: 'Päivämäärän muoto (DATE-sivu)',
+      options: [
+        'Sun 29.11. (Suunto alkuperäinen)',
+        'Sun 11.29 (Pv KK.PP)',
+        '11.29 Sun (KK.PP Pv)',
+        '29.11. Sun (PP.KK. Pv)',
+        'Sun 11-29 (Pv KK-PP)',
+        'Sun 11/29 (Pv KK/PP)'
+      ]
+    },
+    StepGoal: {
+      label: 'Päivittäinen askeltavoite (FIT-sivu)',
+      options: ['6 000 askelta', '8 000 askelta', '10 000 askelta', '12 000 askelta', '15 000 askelta']
+    },
+    WxIcon: {
+      label: 'Sääkuvakkeiden tyyli',
+      options: ['Täytetty siluetti', 'Geometrinen viiva']
+    },
+    TempUnit: {
+      label: 'Lämpötilayksikkö',
+      options: ['Celsius (°C)', 'Fahrenheit (°F)']
+    },
+    ShowAlarm: {
+      label: 'Näytä seuraava herätys (FIT-sivu)'
+    }
+  }),
+
+  pl: makeLocale({
+    heading: 'Ustawienia Suunto Core Like',
+    submit: 'Zapisz',
+    sections: {
+      SecAppearance: 'Wygląd',
+      SecTopMid: 'Górny pasek i główny ekran',
+      SecBottom: 'Strony informacji i przełączanie',
+      SecWeather: 'Pogoda',
+      SecIntro: 'Animacja wejścia',
+      SecOther: 'Aktywność i inne'
+    },
+    Lang: {
+      label: 'Język menu / Menu Language',
+      description: 'Zmienia wyłącznie język tego menu ustawień; sama tarcza zegarka pozostaje bez zmian.'
+    },
+    Style: {
+      label: 'Motyw',
+      options: ['Ciemny (Odwrócony)', 'Jasny LCD']
+    },
+    ColorAccents: {
+      label: 'Akcenty kolorystyczne',
+      description: 'Dodaje stonowane kolory instrumentów do wykresu trendu, ekstremów, ikon, paska postępu i alertów; domyślnie monochromatyczny.'
+    },
+    IntroAnim: {
+      label: 'Styl animacji',
+      description: 'Odtwarzana raz po powrocie z menu systemowego; nie wpływa na przełączanie stron na tarczy.',
+      options: ['Wył.', 'Zamiatanie punktów', 'Zapalanie segmentów', 'Punkt po punkcie']
+    },
+    TimeFmt: {
+      label: 'Format czasu',
+      options: ['24-godzinny', '12-godzinny (AM / PM)']
+    },
+    Blink: {
+      label: 'Migający dwukropek',
+      description: 'Odświeża ekran co sekundę — wyraźnie zwiększa zużycie baterii.'
+    },
+    top1: 'Góra lewa',
+    top2: 'Góra środek',
+    top3: 'Góra prawa',
+    topOpts: ['Kroki', 'Tętno', 'Bateria', 'Temperatura', 'Data', 'Brak'],
+    Mid: {
+      label: 'Główny wyświetlacz',
+      options: ['Czas', 'Kroki', 'Tętno']
+    },
+    BottomMode: {
+      label: 'Tryb dolnego panelu',
+      options: ['Automatyczna zmiana', 'Stała strona', 'Strona główna (auto powrót)']
+    },
+    TapMode: {
+      label: 'Ruch nadgarstka / Stuknięcie',
+      options: ['Wył.', 'Pojedynczy ruch / stuknięcie']
+    },
+    RotateSec: {
+      label: 'Interwał zmiany / powrotu',
+      description: 'Krótsze interwały częściej odświeżają ekran i zużywają więcej baterii; 30 s i więcej ma znikomy wpływ.',
+      options: ['5 s', '8 s', '15 s', '30 s', '60 s']
+    },
+    BottomPage: {
+      label: 'Domyślna / stała strona',
+      options: ['Data (DATE)', 'Pogoda (WEATHER)', 'Trend temp. 12h (TREND)', 'Aktywność (FIT)']
+    },
+    DateFmt: {
+      label: 'Format daty (strona DATE)',
+      options: [
+        'Sun 29.11. (oryginał Suunto)',
+        'Sun 11.29 (Dzień M.D)',
+        '11.29 Sun (M.D Dzień)',
+        '29.11. Sun (D.M. Dzień)',
+        'Sun 11-29 (Dzień M-D)',
+        'Sun 11/29 (Dzień M/D)'
+      ]
+    },
+    StepGoal: {
+      label: 'Dzienny cel kroków (strona FIT)',
+      options: ['6 000 kroków', '8 000 kroków', '10 000 kroków', '12 000 kroków', '15 000 kroków']
+    },
+    WxIcon: {
+      label: 'Styl ikon pogody',
+      options: ['Pełna sylwetka', 'Linie geometryczne']
+    },
+    TempUnit: {
+      label: 'Jednostka temperatury',
+      options: ['Celsjusz (°C)', 'Fahrenheit (°F)']
+    },
+    ShowAlarm: {
+      label: 'Pokaż następny alarm (strona FIT)'
+    }
+  })
+};
+
+module.exports = {
+  LANG_OPTIONS: LANG_OPTIONS,
+  I18N: I18N
+};

@@ -1,193 +1,7 @@
 var Clay = require('@rebble/clay');
-
-var I18N = {
-  zh: {
-    heading: '颂拓 Core Like 表盘设置',
-    submit: '保存',
-    sections: {
-      SecAppearance: '外观',
-      SecTopMid: '顶栏与主显示',
-      SecBottom: '信息页与轮换',
-      SecWeather: '天气',
-      SecIntro: '入场动画',
-      SecOther: '健康与其他'
-    },
-    Lang: { label: '语言 / Language' },
-    Style: {
-      label: '表盘风格',
-      options: ['黑底', 'LCD 浅色']
-    },
-    ColorAccents: {
-      label: '彩色点缀',
-      description: '开启后为趋势图填充、趋势极值、状态图标、进度条与告警添加克制仪器配色，默认纯黑白'
-    },
-    IntroAnim: {
-      label: '动画效果',
-      description: '仅在从系统菜单返回表盘时播放一次，不影响表盘内切页与走时',
-      options: ['关', '点阵汇聚', '段码点亮', '点阵逐点']
-    },
-    TimeFmt: {
-      label: '时间制式',
-      options: ['24 小时制', '12 小时制（AM / PM）']
-    },
-    Blink: {
-      label: '冒号闪烁',
-      description: '开启后屏幕每秒刷新一次，耗电明显增加'
-    },
-    Top1: {
-      label: '顶部左格',
-      options: ['步数', '心率', '电量', '温度', '日期', '不显示']
-    },
-    Top2: {
-      label: '顶部中格',
-      options: ['步数', '心率', '电量', '温度', '日期', '不显示']
-    },
-    Top3: {
-      label: '顶部右格',
-      options: ['步数', '心率', '电量', '温度', '日期', '不显示']
-    },
-    Mid: {
-      label: '中间大数字',
-      options: ['时间', '步数', '心率']
-    },
-    BottomMode: {
-      label: '底部功能区模式',
-      options: ['自动轮询切换', '固定显示单页', '默认首页（切页后自动返回）']
-    },
-    TapMode: {
-      label: '甩腕 / 轻敲切页',
-      options: ['关闭', '单次甩腕 / 轻敲']
-    },
-    RotateSec: {
-      label: '轮询 / 自动返回间隔',
-      description: '间隔越短，屏幕刷新越频繁，耗电越高；30 秒及以上影响很小',
-      options: ['5 秒', '8 秒', '15 秒', '30 秒', '60 秒']
-    },
-    BottomPage: {
-      label: '默认 / 固定显示页',
-      options: ['日期 (DATE)', '天气详情 (WEATHER)', '12小时温度趋势 (TREND)', '运动健康 (FIT)']
-    },
-    DateFmt: {
-      label: '日期显示格式 (DATE 页)',
-      options: [
-        'Sun 29.11.（颂拓原版：周几 日.月.）',
-        'Sun 11.29（周几 月.日）',
-        '11.29 Sun（月.日 周几）',
-        '29.11. Sun（日.月. 周几）',
-        'Sun 11-29（周几 月-日）',
-        'Sun 11/29（周几 月/日）'
-      ]
-    },
-    StepGoal: {
-      label: '每日步数目标 (FIT 页)',
-      options: ['6,000 步', '8,000 步', '10,000 步', '12,000 步', '15,000 步']
-    },
-    WxIcon: {
-      label: '天气图标风格',
-      options: ['实心剪影风', '极简几何线条风']
-    },
-    TempUnit: {
-      label: '温度单位',
-      options: ['摄氏 (°C)', '华氏 (°F)']
-    },
-    ShowAlarm: {
-      label: '显示下一个闹钟 (FIT 页)'
-    }
-  },
-  en: {
-    heading: 'Suunto Core Like Settings',
-    submit: 'Save',
-    sections: {
-      SecAppearance: 'Appearance',
-      SecTopMid: 'Top Bar & Main Display',
-      SecBottom: 'Info Pages & Rotation',
-      SecWeather: 'Weather',
-      SecIntro: 'Intro Animation',
-      SecOther: 'Fitness & Other'
-    },
-    Lang: { label: 'Language / 语言' },
-    Style: {
-      label: 'Theme',
-      options: ['Dark (Inverted)', 'Light LCD']
-    },
-    ColorAccents: {
-      label: 'Color Accents',
-      description: 'Adds subtle instrument colors to trend area fill, trend markers, icons, progress bar, and alerts; monochrome by default.'
-    },
-    IntroAnim: {
-      label: 'Animation Style',
-      description: 'Plays once when returning to the watchface from the system menu; does not affect in-face page switches.',
-      options: ['Off', 'Dot Converge', 'Segment Light-Up', 'Dot by Dot']
-    },
-    TimeFmt: {
-      label: 'Time Format',
-      options: ['24-Hour', '12-Hour (AM / PM)']
-    },
-    Blink: {
-      label: 'Blinking Colon',
-      description: 'When on, the screen refreshes every second — battery use increases noticeably.'
-    },
-    Top1: {
-      label: 'Top Left',
-      options: ['Steps', 'Heart Rate', 'Battery', 'Temperature', 'Date', 'None']
-    },
-    Top2: {
-      label: 'Top Center',
-      options: ['Steps', 'Heart Rate', 'Battery', 'Temperature', 'Date', 'None']
-    },
-    Top3: {
-      label: 'Top Right',
-      options: ['Steps', 'Heart Rate', 'Battery', 'Temperature', 'Date', 'None']
-    },
-    Mid: {
-      label: 'Main Display',
-      options: ['Time', 'Steps', 'Heart Rate']
-    },
-    BottomMode: {
-      label: 'Bottom Deck Mode',
-      options: ['Auto Rotate', 'Fixed Page', 'Home Page (Auto Return)']
-    },
-    TapMode: {
-      label: 'Wrist Flick / Tap',
-      options: ['Off', 'Single Flick / Tap']
-    },
-    RotateSec: {
-      label: 'Rotate / Return Interval',
-      description: 'Shorter intervals refresh the screen more often and use more battery; 30s or longer has little impact.',
-      options: ['5 sec', '8 sec', '15 sec', '30 sec', '60 sec']
-    },
-    BottomPage: {
-      label: 'Default / Fixed Page',
-      options: ['Date (DATE)', 'Weather (WEATHER)', '12h Temp Trend (TREND)', 'Fitness (FIT)']
-    },
-    DateFmt: {
-      label: 'Date Format (DATE Page)',
-      options: [
-        'Sun 29.11. (Suunto Original)',
-        'Sun 11.29 (Wday M.D)',
-        '11.29 Sun (M.D Wday)',
-        '29.11. Sun (D.M. Wday)',
-        'Sun 11-29 (Wday M-D)',
-        'Sun 11/29 (Wday M/D)'
-      ]
-    },
-    StepGoal: {
-      label: 'Daily Step Goal (FIT Page)',
-      options: ['6,000 steps', '8,000 steps', '10,000 steps', '12,000 steps', '15,000 steps']
-    },
-    WxIcon: {
-      label: 'Weather Icon Style',
-      options: ['Solid Silhouette', 'Swiss Geometric']
-    },
-    TempUnit: {
-      label: 'Temperature Unit',
-      options: ['Celsius (°C)', 'Fahrenheit (°F)']
-    },
-    ShowAlarm: {
-      label: 'Show Next Alarm (FIT Page)'
-    }
-  }
-};
+var i18nData = require('./i18n');
+var I18N = i18nData.I18N;
+var LANG_OPTIONS = i18nData.LANG_OPTIONS;
 
 var topOptions = [
   { label: '步数', value: '0' },
@@ -209,14 +23,12 @@ var clayConfig = [
     type: 'section',
     items: [
       {
-        type: 'radiogroup',
+        type: 'select',
         messageKey: 'Lang',
         defaultValue: 'zh',
-        label: '语言 / Language',
-        options: [
-          { label: '中文', value: 'zh' },
-          { label: 'English', value: 'en' }
-        ]
+        label: '菜单语言 / Menu Language',
+        description: '仅影响手机设置菜单的显示语言，不改变表盘本身',
+        options: LANG_OPTIONS
       }
     ]
   },
@@ -472,46 +284,60 @@ function customClayFn() {
   function applyLang(lang) {
     var all = clayConfig.meta && clayConfig.meta.userData && clayConfig.meta.userData.i18n;
     if (!all) { return; }
-    var dict = all[lang] || all.zh;
-    var heading = clayConfig.getItemById('Heading');
-    if (heading && dict.heading) { heading.set(dict.heading); }
-    var submit = clayConfig.getItemById('Submit');
-    if (submit && dict.submit) { submit.set(dict.submit); }
-    if (dict.sections) {
-      var secIds = Object.keys(dict.sections);
-      for (var s = 0; s < secIds.length; s++) {
-        var secHeading = clayConfig.getItemById(secIds[s]);
-        if (secHeading) { secHeading.set(dict.sections[secIds[s]]); }
-      }
+    var en = all.en || {};
+    var dict = all[lang] || en;
+
+    function pick(val, fb) {
+      return (typeof val === 'string' && val.length > 0) ? val : (fb || '');
     }
 
-    var keys = Object.keys(dict);
+    var heading = clayConfig.getItemById('Heading');
+    var headingText = pick(dict.heading, en.heading);
+    if (heading && headingText) { heading.set(headingText); }
+    var submit = clayConfig.getItemById('Submit');
+    var submitText = pick(dict.submit, en.submit);
+    if (submit && submitText) { submit.set(submitText); }
+
+    var enSecs = en.sections || {};
+    var dSecs = dict.sections || {};
+    var secIds = Object.keys(enSecs);
+    for (var s = 0; s < secIds.length; s++) {
+      var sid = secIds[s];
+      var secHeading = clayConfig.getItemById(sid);
+      var secText = pick(dSecs[sid], enSecs[sid]);
+      if (secHeading && secText) { secHeading.set(secText); }
+    }
+
+    var keys = Object.keys(en);
     for (var k = 0; k < keys.length; k++) {
       var key = keys[k];
       if (key === 'heading' || key === 'submit' || key === 'sections') { continue; }
       var item = clayConfig.getItemByMessageKey(key);
       if (!item || !item.$element || !item.$element[0]) { continue; }
       var el = item.$element[0];
-      var entry = dict[key];
+      var enEntry = en[key] || {};
+      var entry = dict[key] || {};
       var type = item.config && item.config.type;
+      var labelText = pick(entry.label, enEntry.label);
+      var descText = pick(entry.description, enEntry.description);
 
       if (type === 'radiogroup') {
-        if (entry.label && el.firstElementChild) {
-          el.firstElementChild.textContent = entry.label;
+        if (labelText && el.firstElementChild) {
+          el.firstElementChild.textContent = labelText;
         }
-        if (entry.options) {
+        if (enEntry.options) {
           var rLabels = el.querySelectorAll('.radio-group .label');
-          for (var i = 0; i < rLabels.length && i < entry.options.length; i++) {
-            rLabels[i].textContent = entry.options[i];
+          for (var i = 0; i < rLabels.length && i < enEntry.options.length; i++) {
+            rLabels[i].textContent = pick(entry.options && entry.options[i], enEntry.options[i]);
           }
         }
       } else if (type === 'select') {
         var sLabel = el.querySelector('.label');
-        if (sLabel && entry.label) { sLabel.textContent = entry.label; }
-        if (entry.options) {
+        if (sLabel && labelText) { sLabel.textContent = labelText; }
+        if (enEntry.options) {
           var opts = el.querySelectorAll('option');
-          for (var j = 0; j < opts.length && j < entry.options.length; j++) {
-            opts[j].textContent = entry.options[j];
+          for (var j = 0; j < opts.length && j < enEntry.options.length; j++) {
+            opts[j].textContent = pick(entry.options && entry.options[j], enEntry.options[j]);
           }
           var sel = el.querySelector('select');
           var valSpan = el.querySelector('.value');
@@ -521,11 +347,11 @@ function customClayFn() {
         }
       } else if (type === 'toggle') {
         var tLabel = el.querySelector('.label');
-        if (tLabel && entry.label) { tLabel.textContent = entry.label; }
+        if (tLabel && labelText) { tLabel.textContent = labelText; }
       }
-      if (entry.description) {
+      if (descText) {
         var desc = el.querySelector('.description');
-        if (desc) { desc.textContent = entry.description; }
+        if (desc) { desc.textContent = descText; }
       }
     }
   }
