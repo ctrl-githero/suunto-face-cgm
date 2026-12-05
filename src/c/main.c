@@ -216,6 +216,16 @@ static int dot_string_cells(const char *str, int gap) {
   return cells;
 }
 
+static int dot_string_pixel_width(const char *str, int pitch, int dot, int gap_px) {
+  int w = 0;
+  for (const char *p = str; *p; p++) {
+    const DotGlyph *g = dot_glyph_for(*p);
+    w += (g->width - 1) * pitch + dot;
+    if (*(p + 1)) w += gap_px;
+  }
+  return w;
+}
+
 // Maps a dot (r, c) inside a big dot glyph to a fixed 7-segment ID:
 //   0 = a (top bar), 1 = f (upper-left), 2 = b (upper-right),
 //   3 = g (middle bar), 4 = e (lower-left), 5 = c (lower-right), 6 = d (bottom bar).
@@ -292,7 +302,7 @@ static int dotbydot_threshold(int gcol, int r) {
 //   - INTRO_ANIM_SEGMENT: lights digits left-to-right, segment-by-segment (colon in place).
 //   - INTRO_ANIM_DOTBYDOT: lights individual dots in deterministic pseudo-random order.
 static void draw_dot_string(GContext *ctx, const char *str, int x, int y,
-                            int pitch, int dot, int gap, char hide,
+                            int pitch, int dot, int gap_px, char hide,
                             int total_cols) {
   int len = (int)strlen(str);
   bool intro_active = (s_intro_state != INTRO_STATE_DONE &&
@@ -383,8 +393,8 @@ static void draw_dot_string(GContext *ctx, const char *str, int x, int y,
         }
       }
     }
-    x += (g->width + gap) * pitch;
-    cur_col += g->width + gap;
+    x += (g->width - 1) * pitch + dot + gap_px;
+    cur_col += g->width + 1;
   }
 }
 
@@ -620,7 +630,7 @@ static void draw_4col_cell(GContext *ctx, int col, int y_label, int y_val,
 #endif
 }
 
-static void draw_bottom_waiting(GContext *ctx, const char *title, const char *sub) {
+static void draw_bottom_waiting(GContext *ctx, const char *title, const char *sub, int y_off) {
   bool bt = connection_service_peek_pebble_app_connection();
   GColor bt_col = (!bt && s_color_accents)
       ? (s_style == 1 ? GColorDarkCandyAppleRed : GColorSunsetOrange)
@@ -628,33 +638,33 @@ static void draw_bottom_waiting(GContext *ctx, const char *title, const char *su
 #ifdef PBL_ROUND
   graphics_draw_text(ctx, title,
                      fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                     GRect(34, 179, 192, 24), GTextOverflowModeFill,
+                     GRect(34, 179 + y_off, 192, 24), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
   graphics_draw_text(ctx, sub,
                      fonts_get_system_font(FONT_KEY_GOTHIC_14),
-                     GRect(34, 203, 192, 18), GTextOverflowModeFill,
+                     GRect(34, 203 + y_off, 192, 18), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
-  graphics_draw_line(ctx, GPoint(58, 222), GPoint(202, 222));
+  graphics_draw_line(ctx, GPoint(58, 222 + y_off), GPoint(202, 222 + y_off));
   graphics_context_set_text_color(ctx, bt_col);
   graphics_draw_text(ctx, bt ? "BT CONNECTED" : "BT DISCONNECTED",
                      fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
-                     GRect(34, 225, 192, 18), GTextOverflowModeFill,
+                     GRect(34, 225 + y_off, 192, 18), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
   graphics_context_set_text_color(ctx, fg_color());
 #else
   graphics_draw_text(ctx, title,
                      fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                     GRect(4, 158, 192, 24), GTextOverflowModeFill,
+                     GRect(4, 158 + y_off, 192, 24), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
   graphics_draw_text(ctx, sub,
                      fonts_get_system_font(FONT_KEY_GOTHIC_14),
-                     GRect(4, 184, 192, 18), GTextOverflowModeFill,
+                     GRect(4, 184 + y_off, 192, 18), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
-  graphics_draw_line(ctx, GPoint(28, 204), GPoint(172, 204));
+  graphics_draw_line(ctx, GPoint(28, 204 + y_off), GPoint(172, 204 + y_off));
   graphics_context_set_text_color(ctx, bt_col);
   graphics_draw_text(ctx, bt ? "BT CONNECTED" : "BT DISCONNECTED",
                      fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
-                     GRect(4, 208, 192, 18), GTextOverflowModeFill,
+                     GRect(4, 208 + y_off, 192, 18), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
   graphics_context_set_text_color(ctx, fg_color());
 #endif
@@ -871,7 +881,7 @@ static void draw_suunto_str(GContext *ctx, const char *str, int x, int y, int ga
   }
 }
 
-static void draw_page_date(GContext *ctx, struct tm *t) {
+static void draw_page_date(GContext *ctx, struct tm *t, bool single_page) {
   // Suunto Core lower-panel date: Title-Case weekday (Sun..Sat) and numeric
   // date in 1-dot-thick pitch-5 dot-matrix (~34 px tall).
   static const char *WD[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
@@ -910,10 +920,10 @@ static void draw_page_date(GContext *ctx, struct tm *t) {
   if (x < 4) x = 4;
 
 #ifdef PBL_ROUND
-  const int y = 185;
+  const int y = single_page ? 182 : 185;
 #else
-  // Vertically centered in y = 150..228 -> y = 172..206 (34 px tall).
-  const int y = 172;
+  // Vertically centered in y = 150..228 (or y = 137..228 in single-page mode).
+  const int y = single_page ? 165 : 172;
 #endif
   int wx = wd_first ? x : (x + date_w + mid_gap);
   int dx = wd_first ? (x + wd_w + mid_gap) : x;
@@ -921,9 +931,9 @@ static void draw_page_date(GContext *ctx, struct tm *t) {
   draw_suunto_str(ctx, date_str, dx, y, ch_gap);
 }
 
-static void draw_page_weather(GContext *ctx) {
+static void draw_page_weather(GContext *ctx, bool single_page) {
   if (!s_temp_valid) {
-    draw_bottom_waiting(ctx, "NO WEATHER", "WAITING FOR PHONE");
+    draw_bottom_waiting(ctx, "NO WEATHER", "WAITING FOR PHONE", single_page ? -8 : 0);
     return;
   }
   char temp_str[12], hl[16], left[16], right[16];
@@ -946,29 +956,34 @@ static void draw_page_weather(GContext *ctx) {
   GFont f28b = fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD);
   GFont f18b = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
 #ifdef PBL_ROUND
-  draw_wx_icon(ctx, s_wcode, 62, 192);
-  graphics_draw_text(ctx, temp_str, f28b, GRect(86, 175, 68, 34),
+  const int wy = single_page ? -7 : 0;
+  draw_wx_icon(ctx, s_wcode, 62, 192 + wy);
+  graphics_draw_text(ctx, temp_str, f28b, GRect(86, 175 + wy, 68, 34),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-  graphics_draw_text(ctx, hl, f18b, GRect(152, 182, 74, 22),
+  graphics_draw_text(ctx, hl, f18b, GRect(152, 182 + wy, 74, 22),
                      GTextOverflowModeFill, GTextAlignmentRight, NULL);
-  graphics_draw_line(ctx, GPoint(46, 212), GPoint(214, 212));
-  graphics_draw_line(ctx, GPoint(130, 217), GPoint(130, 232));
+  graphics_draw_line(ctx, GPoint(46, 212 + wy + (single_page ? 2 : 0)),
+                     GPoint(214, 212 + wy + (single_page ? 2 : 0)));
+  graphics_draw_line(ctx, GPoint(130, 217 + wy + (single_page ? 3 : 0)),
+                     GPoint(130, 232 + wy + (single_page ? 3 : 0)));
   GFont f14b = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
-  graphics_draw_text(ctx, left, f14b, GRect(52, 216, 76, 18),
+  graphics_draw_text(ctx, left, f14b, GRect(52, 216 + wy + (single_page ? 3 : 0), 76, 18),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-  graphics_draw_text(ctx, right, f14b, GRect(132, 216, 76, 18),
+  graphics_draw_text(ctx, right, f14b, GRect(132, 216 + wy + (single_page ? 3 : 0), 76, 18),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 #else
-  draw_wx_icon(ctx, s_wcode, 32, 173);
-  graphics_draw_text(ctx, temp_str, f28b, GRect(56, 154, 68, 34),
+  const int wy = single_page ? -6 : 0;
+  const int extra_gap = single_page ? 4 : 0;
+  draw_wx_icon(ctx, s_wcode, 32, 173 + wy);
+  graphics_draw_text(ctx, temp_str, f28b, GRect(56, 154 + wy, 68, 34),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-  graphics_draw_text(ctx, hl, f18b, GRect(122, 161, 74, 22),
+  graphics_draw_text(ctx, hl, f18b, GRect(122, 161 + wy, 74, 22),
                      GTextOverflowModeFill, GTextAlignmentRight, NULL);
-  graphics_draw_line(ctx, GPoint(10, 195), GPoint(190, 195));
-  graphics_draw_line(ctx, GPoint(100, 202), GPoint(100, 220));
-  graphics_draw_text(ctx, left, f18b, GRect(4, 199, 94, 22),
+  graphics_draw_line(ctx, GPoint(10, 195 + wy + extra_gap), GPoint(190, 195 + wy + extra_gap));
+  graphics_draw_line(ctx, GPoint(100, 202 + wy + extra_gap), GPoint(100, 220 + wy + extra_gap));
+  graphics_draw_text(ctx, left, f18b, GRect(4, 199 + wy + extra_gap, 94, 22),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-  graphics_draw_text(ctx, right, f18b, GRect(102, 199, 94, 22),
+  graphics_draw_text(ctx, right, f18b, GRect(102, 199 + wy + extra_gap, 94, 22),
                      GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 #endif
 }
@@ -977,9 +992,9 @@ static time_t current_hour_epoch(time_t now, const struct tm *t) {
   return now - (time_t)(t->tm_min * 60 + t->tm_sec);
 }
 
-static void draw_page_trend(GContext *ctx, time_t now, struct tm *t) {
+static void draw_page_trend(GContext *ctx, time_t now, struct tm *t, bool single_page) {
   if (s_trend_n < 2) {
-    draw_bottom_waiting(ctx, "NO TREND", "12H FORECAST PENDING");
+    draw_bottom_waiting(ctx, "NO TREND", "12H FORECAST PENDING", single_page ? -8 : 0);
     return;
   }
   int shift = 0;
@@ -994,7 +1009,7 @@ static void draw_page_trend(GContext *ctx, time_t now, struct tm *t) {
   if (shift < 0) shift = 0;
   int rem = s_trend_n - shift;
   if (rem < 2) {
-    draw_bottom_waiting(ctx, "TREND STALE", "WAITING FOR UPDATE");
+    draw_bottom_waiting(ctx, "TREND STALE", "WAITING FOR UPDATE", single_page ? -8 : 0);
     return;
   }
 
@@ -1017,21 +1032,23 @@ static void draw_page_trend(GContext *ctx, time_t now, struct tm *t) {
   else snprintf(left, sizeof(left), "%dH %d°", rem, disp_delta);
   snprintf(right, sizeof(right), "H %d°  L %d°", disp_max, disp_min);
 #ifdef PBL_ROUND
-  graphics_draw_text(ctx, left, f14b, GRect(38, 175, 76, 16),
+  const int hdr_y = single_page ? 166 : 175;
+  graphics_draw_text(ctx, left, f14b, GRect(38, hdr_y, 76, 16),
                      GTextOverflowModeFill, GTextAlignmentLeft, NULL);
-  graphics_draw_text(ctx, right, f14b, GRect(114, 175, 108, 16),
+  graphics_draw_text(ctx, right, f14b, GRect(114, hdr_y, 108, 16),
                      GTextOverflowModeFill, GTextAlignmentRight, NULL);
-  const int x0 = 44, x1 = 216, y_top = 195, y_bot = 216;
+  const int x0 = 44, x1 = 216, y_top = single_page ? 186 : 195, y_bot = 216;
   const int base_x0 = 48, base_x1 = 212, base_y = 220;
   const int tick_x[4] = {62, 107, 153, 198};
   const int hx[4] = {58, 87, 133, 166};
   const int hy = 221;
 #else
-  graphics_draw_text(ctx, left, f14b, GRect(8, 153, 72, 16),
+  const int hdr_y = single_page ? 142 : 153;
+  graphics_draw_text(ctx, left, f14b, GRect(8, hdr_y, 72, 16),
                      GTextOverflowModeFill, GTextAlignmentLeft, NULL);
-  graphics_draw_text(ctx, right, f14b, GRect(80, 153, 112, 16),
+  graphics_draw_text(ctx, right, f14b, GRect(80, hdr_y, 112, 16),
                      GTextOverflowModeFill, GTextAlignmentRight, NULL);
-  const int x0 = 8, x1 = 192, y_top = 175, y_bot = 205;
+  const int x0 = 8, x1 = 192, y_top = single_page ? 163 : 175, y_bot = 205;
   const int base_x0 = 8, base_x1 = 192, base_y = 211;
   const int tick_x[4] = {8, 69, 131, 192};
   const int hx[4] = {8, 49, 111, 156};
@@ -1161,7 +1178,7 @@ static void format_alarm_time(char *buf, size_t size, time_t alarm_ts) {
   }
 }
 
-static void draw_page_fit(GContext *ctx, time_t now) {
+static void draw_page_fit(GContext *ctx, time_t now, bool single_page) {
   time_t today = time_start_of_today();
   bool has_steps = metric_available(HealthMetricStepCount, today, now);
   int steps = has_steps ? (int)health_service_sum(HealthMetricStepCount, today, now) : 0;
@@ -1201,94 +1218,100 @@ static void draw_page_fit(GContext *ctx, time_t now) {
   }
 
   int y_label, y_val;
+  const int fy = single_page ? -6 : 0;
+  const int bar_h = single_page ? 8 : 6;
 #ifdef PBL_ROUND
   if (s_show_alarm) {
-    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 38, 177, 1, 1);
+    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 38, 177 + fy, 1, 1);
     graphics_draw_text(ctx, sbuf, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                       GRect(57, 171, 74, 22), GTextOverflowModeFill,
+                       GRect(57, 171 + fy, 74, 22), GTextOverflowModeFill,
                        GTextAlignmentLeft, NULL);
     graphics_draw_text(ctx, gbuf, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
-                       GRect(130, 174, 92, 16), GTextOverflowModeFill,
+                       GRect(130, 174 + fy, 92, 16), GTextOverflowModeFill,
                        GTextAlignmentRight, NULL);
-    draw_solid_bar(ctx, 42, 194, 176, 6, pct);
-    graphics_draw_line(ctx, GPoint(50, 203), GPoint(210, 203));
-    graphics_draw_line(ctx, GPoint(90, 206), GPoint(90, 229));
-    graphics_draw_line(ctx, GPoint(130, 206), GPoint(130, 229));
-    graphics_draw_line(ctx, GPoint(170, 206), GPoint(170, 229));
-    y_label = 204;
-    y_val = 216;
-    graphics_draw_line(ctx, GPoint(72, 232), GPoint(188, 232));
+    draw_solid_bar(ctx, 42, 194 + fy, 176, bar_h, pct);
+    graphics_draw_line(ctx, GPoint(50, 203 + fy + (bar_h - 6)), GPoint(210, 203 + fy + (bar_h - 6)));
+    graphics_draw_line(ctx, GPoint(90, 206 + fy + (bar_h - 6)), GPoint(90, 229 + fy + (bar_h - 6)));
+    graphics_draw_line(ctx, GPoint(130, 206 + fy + (bar_h - 6)), GPoint(130, 229 + fy + (bar_h - 6)));
+    graphics_draw_line(ctx, GPoint(170, 206 + fy + (bar_h - 6)), GPoint(170, 229 + fy + (bar_h - 6)));
+    y_label = 204 + fy + (bar_h - 6);
+    y_val = 216 + fy + (bar_h - 6);
+    graphics_draw_line(ctx, GPoint(72, 232 + fy + (bar_h - 6)), GPoint(188, 232 + fy + (bar_h - 6)));
     GFont af = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
     if (s_color_accents && has_alarm) {
       int aw = text_width(alarm_line, af);
       int dot_x = 130 - aw / 2 - 7;
       graphics_context_set_fill_color(
           ctx, s_style == 1 ? GColorWindsorTan : GColorChromeYellow);
-      graphics_fill_circle(ctx, GPoint(dot_x, 242), 3);
+      graphics_fill_circle(ctx, GPoint(dot_x, 242 + fy + (bar_h - 6)), 3);
       graphics_context_set_fill_color(ctx, fg_color());
     }
     graphics_draw_text(ctx, alarm_line, af,
-                       GRect(64, 233, 132, 16), GTextOverflowModeFill,
+                       GRect(64, 233 + fy + (bar_h - 6), 132, 16), GTextOverflowModeFill,
                        GTextAlignmentCenter, NULL);
   } else {
-    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 38, 178, 1, 1);
+    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 38, 178 + fy, 1, 1);
     graphics_draw_text(ctx, sbuf, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                       GRect(57, 172, 74, 22), GTextOverflowModeFill,
+                       GRect(57, 172 + fy, 74, 22), GTextOverflowModeFill,
                        GTextAlignmentLeft, NULL);
     graphics_draw_text(ctx, gbuf, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
-                       GRect(130, 175, 92, 16), GTextOverflowModeFill,
+                       GRect(130, 175 + fy, 92, 16), GTextOverflowModeFill,
                        GTextAlignmentRight, NULL);
-    draw_solid_bar(ctx, 42, 196, 176, 6, pct);
-    graphics_draw_line(ctx, GPoint(50, 206), GPoint(210, 206));
-    graphics_draw_line(ctx, GPoint(90, 210), GPoint(90, 234));
-    graphics_draw_line(ctx, GPoint(130, 210), GPoint(130, 234));
-    graphics_draw_line(ctx, GPoint(170, 210), GPoint(170, 234));
-    y_label = 207;
-    y_val = 220;
+    draw_solid_bar(ctx, 42, 196 + fy, 176, bar_h, pct);
+    graphics_draw_line(ctx, GPoint(50, 206 + fy + (bar_h - 6)), GPoint(210, 206 + fy + (bar_h - 6)));
+    graphics_draw_line(ctx, GPoint(90, 210 + fy + (bar_h - 6)), GPoint(90, 234 + fy + (bar_h - 6)));
+    graphics_draw_line(ctx, GPoint(130, 210 + fy + (bar_h - 6)), GPoint(130, 234 + fy + (bar_h - 6)));
+    graphics_draw_line(ctx, GPoint(170, 210 + fy + (bar_h - 6)), GPoint(170, 234 + fy + (bar_h - 6)));
+    y_label = 207 + fy + (bar_h - 6);
+    y_val = 220 + fy + (bar_h - 6);
   }
 #else
   if (s_show_alarm) {
-    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 6, 155, 1, 1);
+    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 6, 155 + fy, 1, 1);
     graphics_draw_text(ctx, sbuf, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                       GRect(25, 149, 74, 22), GTextOverflowModeFill,
+                       GRect(25, 149 + fy, 74, 22), GTextOverflowModeFill,
                        GTextAlignmentLeft, NULL);
     graphics_draw_text(ctx, gbuf, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
-                       GRect(98, 152, 96, 16), GTextOverflowModeFill,
+                       GRect(98, 152 + fy, 96, 16), GTextOverflowModeFill,
                        GTextAlignmentRight, NULL);
-    draw_solid_bar(ctx, 6, 173, 188, 6, pct);
+    draw_solid_bar(ctx, 6, 173 + fy, 188, bar_h, pct);
     GFont af = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
     if (s_color_accents && has_alarm) {
       int aw = text_width(alarm_line, af);
       int dot_x = 100 - aw / 2 - 7;
       graphics_context_set_fill_color(
           ctx, s_style == 1 ? GColorWindsorTan : GColorChromeYellow);
-      graphics_fill_circle(ctx, GPoint(dot_x, 189), 3);
+      graphics_fill_circle(ctx, GPoint(dot_x, 189 + fy + (bar_h - 6)), 3);
       graphics_context_set_fill_color(ctx, fg_color());
     }
     graphics_draw_text(ctx, alarm_line, af,
-                       GRect(6, 180, 188, 16), GTextOverflowModeFill,
+                       GRect(6, 180 + fy + (bar_h - 6), 188, 16), GTextOverflowModeFill,
                        GTextAlignmentCenter, NULL);
-    graphics_draw_line(ctx, GPoint(4, 197), GPoint(196, 197));
-    graphics_draw_line(ctx, GPoint(51, 200), GPoint(51, 225));
-    graphics_draw_line(ctx, GPoint(100, 200), GPoint(100, 225));
-    graphics_draw_line(ctx, GPoint(149, 200), GPoint(149, 225));
-    y_label = 197;
-    y_val = 210;
+    graphics_draw_line(ctx, GPoint(4, 197 + fy + (bar_h - 6)), GPoint(196, 197 + fy + (bar_h - 6)));
+    graphics_draw_line(ctx, GPoint(51, 200 + fy + (bar_h - 6)), GPoint(51, 225 + fy + (bar_h - 6)));
+    graphics_draw_line(ctx, GPoint(100, 200 + fy + (bar_h - 6)), GPoint(100, 225 + fy + (bar_h - 6)));
+    graphics_draw_line(ctx, GPoint(149, 200 + fy + (bar_h - 6)), GPoint(149, 225 + fy + (bar_h - 6)));
+    y_label = 197 + fy + (bar_h - 6);
+    y_val = 210 + fy + (bar_h - 6);
   } else {
-    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 6, 158, 1, 1);
+    draw_pixmap(ctx, FOOT_MAP, FOOT_ROWS, 6, 158 + fy, 1, 1);
     graphics_draw_text(ctx, sbuf, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                       GRect(25, 152, 74, 22), GTextOverflowModeFill,
+                       GRect(25, 152 + fy, 74, 22), GTextOverflowModeFill,
                        GTextAlignmentLeft, NULL);
     graphics_draw_text(ctx, gbuf, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
-                       GRect(98, 155, 96, 16), GTextOverflowModeFill,
+                       GRect(98, 155 + fy, 96, 16), GTextOverflowModeFill,
                        GTextAlignmentRight, NULL);
-    draw_solid_bar(ctx, 6, 179, 188, 6, pct);
-    graphics_draw_line(ctx, GPoint(4, 193), GPoint(196, 193));
-    graphics_draw_line(ctx, GPoint(51, 197), GPoint(51, 224));
-    graphics_draw_line(ctx, GPoint(100, 197), GPoint(100, 224));
-    graphics_draw_line(ctx, GPoint(149, 197), GPoint(149, 224));
-    y_label = 194;
-    y_val = 208;
+    draw_solid_bar(ctx, 6, 179 + fy, 188, bar_h, pct);
+    graphics_draw_line(ctx, GPoint(4, 193 + fy + (bar_h - 6) + (single_page ? 2 : 0)),
+                       GPoint(196, 193 + fy + (bar_h - 6) + (single_page ? 2 : 0)));
+    graphics_draw_line(ctx, GPoint(51, 197 + fy + (bar_h - 6) + (single_page ? 2 : 0)),
+                       GPoint(51, 224 + fy + (bar_h - 6) + (single_page ? 2 : 0)));
+    graphics_draw_line(ctx, GPoint(100, 197 + fy + (bar_h - 6) + (single_page ? 2 : 0)),
+                       GPoint(100, 224 + fy + (bar_h - 6) + (single_page ? 2 : 0)));
+    graphics_draw_line(ctx, GPoint(149, 197 + fy + (bar_h - 6) + (single_page ? 2 : 0)),
+                       GPoint(149, 224 + fy + (bar_h - 6) + (single_page ? 2 : 0)));
+    y_label = 194 + fy + (bar_h - 6) + (single_page ? 2 : 0);
+    y_val = 208 + fy + (bar_h - 6) + (single_page ? 2 : 0);
   }
 #endif
 
@@ -1429,6 +1452,10 @@ static void canvas_update(Layer *layer, GContext *ctx) {
                        s_intro_anim < INTRO_ANIM_COUNT);
 
   // --- top row: adaptive 1/2/3-slot layout on round, 3-cell row on rect ---
+  int top_active = 0;
+  for (int i = 0; i < 3; i++) {
+    if (s_top[i] != CELL_NONE) top_active++;
+  }
 #ifdef PBL_ROUND
   {
     int idx[3], active = 0;
@@ -1473,90 +1500,187 @@ static void canvas_update(Layer *layer, GContext *ctx) {
   {
     int cells = dot_string_cells(mid_str, 1);
     const int ampm_gap = 6;
-    int pitch;
-#ifdef PBL_ROUND
-    if (show_ampm) {
-      pitch = ((cells * 6 - 1 + ampm_gap + AMPM_W) <= 216) ? 6 : 5;
-    } else {
-      pitch = (cells * 6 <= 216) ? 6 : 5;
-    }
-    const int mid_y_top = 64, mid_y_h = 84;
-#else
-    if (show_ampm) {
-      pitch = (h12 < 10 && (cells * 6 - 1 + ampm_gap + AMPM_W) <= 192) ? 6 : 5;
-    } else {
-      pitch = (cells * 6 <= 192) ? 6 : 5;
-    }
-    const int mid_y_top = 36, mid_y_h = 88;
-#endif
-    int digits_w = cells * pitch - 1;
-    int total_w = show_ampm ? (digits_w + ampm_gap + AMPM_W) : digits_w;
+    int pitch, dot, gap_px;
+    int x0, y0, h, digits_w, total_w;
+    bool ampm_below = false;
     int total_cols = show_ampm ? (cells + 10) : cells;
-    int h = GLYPH_ROWS * pitch - 1;
-    int x0 = (bounds.size.w - total_w) / 2;
-    int y0 = mid_y_top + (mid_y_h - h) / 2;
-    char hide = (!intro_active && s_mid == MID_TIME && s_blink && !s_colon_on) ? ':' : 0;
-    draw_dot_string(ctx, mid_str, x0, y0, pitch, pitch - 1, 1, hide, total_cols);
-    if (show_ampm) {
-      draw_ampm_badge(ctx, is_pm, x0 + digits_w + ampm_gap, y0 + h - AMPM_H,
-                      cells, total_cols);
-    }
-  }
 
-  // --- page band: original Suunto style (current page boxed, even 3 px padding) ---
+    if (s_active_n == 0) {
+      // 0 active pages: maximize crisp integer-pitch dot-matrix time centered
+      // in the full space below the top row. For time mode, size against the
+      // widest time string ("00:00" / "12:00") so digit scale never jumps at
+      // minute/hour rollovers.
+      const char *size_ref = (s_mid == MID_TIME) ? (show_ampm ? "12:00" : "00:00") : mid_str;
+      ampm_below = show_ampm;
 #ifdef PBL_ROUND
-  const int default_centers[PAGE_COUNT] = {54, 110, 170, 212};
-  const int band_y = 154;
-  const int usable_w = 196;
+      int top_end = (top_active == 0) ? 26 : ((top_active == 1) ? 48 : 62);
+      int avail_top = top_end;
+      int avail_bot = (top_active == 0) ? 234 : 238;
+      int cy_zone = (avail_top + avail_bot) / 2;
+      if (cy_zone < 130) cy_zone = 130;
+      if (cy_zone > 138 && top_active <= 1) cy_zone = 134;
+      pitch = 6;
+      gap_px = 4;
+      for (int cand = 8; cand >= 5; cand--) {
+        int cd = cand - 1;
+        int cg = (cand >= 7) ? 4 : (cand + 1);
+        int cw = dot_string_pixel_width(size_ref, cand, cd, cg);
+        int ch = GLYPH_ROWS * cand - 1;
+        int block_h = ampm_below ? (ch + 10 + AMPM_H) : ch;
+        int ty0 = cy_zone - block_h / 2;
+        if (ty0 < top_end + 8) ty0 = top_end + 8;
+        int ty1 = ty0 + ch;
+        int dy_top = ty0 < 130 ? (130 - ty0) : (ty0 - 130);
+        int dy_bot = ty1 > 130 ? (ty1 - 130) : (130 - ty1);
+        int max_dy = dy_top > dy_bot ? dy_top : dy_bot;
+        int hw = (cw + 1) / 2;
+        if (hw * hw + max_dy * max_dy <= 126 * 126 &&
+            (!ampm_below || (ty0 + block_h) <= 238)) {
+          pitch = cand;
+          gap_px = cg;
+          break;
+        }
+      }
+      dot = pitch - 1;
+      digits_w = dot_string_pixel_width(mid_str, pitch, dot, gap_px);
+      h = GLYPH_ROWS * pitch - 1;
+      int block_h = ampm_below ? (h + 10 + AMPM_H) : h;
+      y0 = cy_zone - block_h / 2;
+      if (y0 < top_end + 8) y0 = top_end + 8;
+      total_w = digits_w;
+      x0 = (bounds.size.w - total_w) / 2;
 #else
-  const int default_centers[PAGE_COUNT] = {24, 80, 140, 182};
-  const int band_y = 131;
-  const int usable_w = 192;
+      int top_end = (top_active == 0) ? 8 : 28;
+      int avail_h = bounds.size.h - top_end - 8;
+      pitch = 5;
+      gap_px = 4;
+      for (int cand = 8; cand >= 5; cand--) {
+        int cd = cand - 1;
+        int cg = (cand >= 7) ? 4 : (cand + 1);
+        int cw = dot_string_pixel_width(size_ref, cand, cd, cg);
+        int ch = GLYPH_ROWS * cand - 1;
+        int block_h = ampm_below ? (ch + 10 + AMPM_H) : ch;
+        if (cw <= 194 && block_h <= avail_h) {
+          pitch = cand;
+          gap_px = cg;
+          break;
+        }
+      }
+      dot = pitch - 1;
+      digits_w = dot_string_pixel_width(mid_str, pitch, dot, gap_px);
+      h = GLYPH_ROWS * pitch - 1;
+      int block_h = ampm_below ? (h + 10 + AMPM_H) : h;
+      y0 = top_end + (bounds.size.h - top_end - block_h) / 2;
+      total_w = digits_w;
+      x0 = (bounds.size.w - total_w) / 2;
 #endif
-  GFont band_font = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
-  bool is_default_band = (s_active_n == PAGE_COUNT &&
-                          s_active_pages[0] == PAGE_DATE &&
-                          s_active_pages[1] == PAGE_WEATHER &&
-                          s_active_pages[2] == PAGE_TREND &&
-                          s_active_pages[3] == PAGE_FIT);
-  int bws[PAGE_COUNT];
-  int sum_w = 0;
-  for (int i = 0; i < s_active_n; i++) {
-    bws[i] = text_width(PAGE_LABELS[s_active_pages[i]], band_font) + 8;
-    sum_w += bws[i];
-  }
-  int gap = 0;
-  if (s_active_n > 1) {
-    gap = (usable_w - sum_w) / (s_active_n - 1);
-    if (gap < 2) gap = 2;
-    if (s_active_n < PAGE_COUNT && gap > 22) gap = 22;
-  }
-  int total_strip_w = sum_w + gap * (s_active_n > 1 ? (s_active_n - 1) : 0);
-  int cur_x = (bounds.size.w - total_strip_w) / 2;
-  for (int i = 0; i < s_active_n; i++) {
-    int p = s_active_pages[i];
-    int bw = bws[i];
-    int bx = is_default_band ? (default_centers[i] - bw / 2) : cur_x;
-    graphics_draw_text(ctx, PAGE_LABELS[p], band_font,
-                       GRect(bx, band_y, bw, 18),
-                       GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-    if (p == s_page) {
-      graphics_context_set_stroke_width(ctx, 2);
-      graphics_draw_round_rect(ctx, GRect(bx, band_y, bw, 19), 3);
-      graphics_context_set_stroke_width(ctx, 1);
+    } else {
+#ifdef PBL_ROUND
+      if (show_ampm) {
+        pitch = ((cells * 6 - 1 + ampm_gap + AMPM_W) <= 216) ? 6 : 5;
+      } else {
+        pitch = (cells * 6 <= 216) ? 6 : 5;
+      }
+      const int mid_y_top = (s_active_n == 1) ? 66 : 64;
+      const int mid_y_h = 84;
+#else
+      if (show_ampm) {
+        pitch = (h12 < 10 && (cells * 6 - 1 + ampm_gap + AMPM_W) <= 192) ? 6 : 5;
+      } else {
+        pitch = (cells * 6 <= 192) ? 6 : 5;
+      }
+      const int mid_y_top = (s_active_n == 1) ? 40 : 36;
+      const int mid_y_h = 88;
+#endif
+      dot = pitch - 1;
+      gap_px = pitch + 1;
+      digits_w = cells * pitch - 1;
+      total_w = show_ampm ? (digits_w + ampm_gap + AMPM_W) : digits_w;
+      h = GLYPH_ROWS * pitch - 1;
+      x0 = (bounds.size.w - total_w) / 2;
+      y0 = mid_y_top + (mid_y_h - h) / 2;
     }
-    cur_x += bw + gap;
+
+    char hide = (!intro_active && s_mid == MID_TIME && s_blink && !s_colon_on) ? ':' : 0;
+    draw_dot_string(ctx, mid_str, x0, y0, pitch, dot, gap_px, hide, total_cols);
+    if (show_ampm) {
+      if (ampm_below) {
+        draw_ampm_badge(ctx, is_pm, (bounds.size.w - AMPM_W) / 2, y0 + h + 10,
+                        cells, total_cols);
+      } else {
+        draw_ampm_badge(ctx, is_pm, x0 + digits_w + ampm_gap, y0 + h - AMPM_H,
+                        cells, total_cols);
+      }
+    }
   }
 
-  // --- bottom content deck ---
-  if (s_page == PAGE_DATE) {
-    draw_page_date(ctx, t);
-  } else if (s_page == PAGE_WEATHER) {
-    draw_page_weather(ctx);
-  } else if (s_page == PAGE_TREND) {
-    draw_page_trend(ctx, now, t);
+  // --- page band / divider & bottom content deck ---
+  if (s_active_n == 0) {
+    return;
+  }
+
+  if (s_active_n >= 2) {
+#ifdef PBL_ROUND
+    const int default_centers[PAGE_COUNT] = {54, 110, 170, 212};
+    const int band_y = 154;
+    const int usable_w = 196;
+#else
+    const int default_centers[PAGE_COUNT] = {24, 80, 140, 182};
+    const int band_y = 131;
+    const int usable_w = 192;
+#endif
+    GFont band_font = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+    bool is_default_band = (s_active_n == PAGE_COUNT &&
+                            s_active_pages[0] == PAGE_DATE &&
+                            s_active_pages[1] == PAGE_WEATHER &&
+                            s_active_pages[2] == PAGE_TREND &&
+                            s_active_pages[3] == PAGE_FIT);
+    int bws[PAGE_COUNT];
+    int sum_w = 0;
+    for (int i = 0; i < s_active_n; i++) {
+      bws[i] = text_width(PAGE_LABELS[s_active_pages[i]], band_font) + 8;
+      sum_w += bws[i];
+    }
+    int gap = 0;
+    if (s_active_n > 1) {
+      gap = (usable_w - sum_w) / (s_active_n - 1);
+      if (gap < 2) gap = 2;
+      if (s_active_n < PAGE_COUNT && gap > 22) gap = 22;
+    }
+    int total_strip_w = sum_w + gap * (s_active_n - 1);
+    int cur_x = (bounds.size.w - total_strip_w) / 2;
+    for (int i = 0; i < s_active_n; i++) {
+      int p = s_active_pages[i];
+      int bw = bws[i];
+      int bx = is_default_band ? (default_centers[i] - bw / 2) : cur_x;
+      graphics_draw_text(ctx, PAGE_LABELS[p], band_font,
+                         GRect(bx, band_y, bw, 18),
+                         GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+      if (p == s_page) {
+        graphics_context_set_stroke_width(ctx, 2);
+        graphics_draw_round_rect(ctx, GRect(bx, band_y, bw, 19), 3);
+        graphics_context_set_stroke_width(ctx, 1);
+      }
+      cur_x += bw + gap;
+    }
   } else {
-    draw_page_fit(ctx, now);
+    // 1 active page: omit tab strip; draw a clean Suunto instrument hairline divider.
+#ifdef PBL_ROUND
+    graphics_draw_line(ctx, GPoint(34, 158), GPoint(226, 158));
+#else
+    graphics_draw_line(ctx, GPoint(12, 136), GPoint(188, 136));
+#endif
+  }
+
+  bool single_page = (s_active_n == 1);
+  if (s_page == PAGE_DATE) {
+    draw_page_date(ctx, t, single_page);
+  } else if (s_page == PAGE_WEATHER) {
+    draw_page_weather(ctx, single_page);
+  } else if (s_page == PAGE_TREND) {
+    draw_page_trend(ctx, now, t, single_page);
+  } else if (s_page == PAGE_FIT) {
+    draw_page_fit(ctx, now, single_page);
   }
 }
 
@@ -1570,10 +1694,6 @@ static void rebuild_active_pages(void) {
       seen |= (uint8_t)(1 << p);
     }
   }
-  if (n == 0) {
-    s_active_pages[0] = PAGE_DATE;
-    n = 1;
-  }
   s_active_n = n;
 }
 
@@ -1585,11 +1705,13 @@ static int active_page_index(int page) {
 }
 
 static int effective_home_page(void) {
+  if (s_active_n == 0) return PAGE_NONE;
   return (active_page_index(s_bpage) >= 0) ? s_bpage : s_active_pages[0];
 }
 
 static int next_active_page(int cur) {
-  if (s_active_n <= 1) return s_active_pages[0];
+  if (s_active_n == 0) return PAGE_NONE;
+  if (s_active_n == 1) return s_active_pages[0];
   int idx = active_page_index(cur);
   if (idx < 0) return s_active_pages[0];
   return s_active_pages[(idx + 1) % s_active_n];
@@ -1605,7 +1727,7 @@ static uint32_t rotate_interval_ms(void) {
 static void rotate_callback(void *context) {
   if (s_active_n <= 1) {
     s_rot_timer = NULL;
-    s_page = s_active_pages[0];
+    s_page = (s_active_n == 0) ? PAGE_NONE : s_active_pages[0];
     layer_mark_dirty(s_canvas);
     return;
   }
@@ -1616,6 +1738,10 @@ static void rotate_callback(void *context) {
 
 static void return_home_callback(void *context) {
   s_rot_timer = NULL;
+  if (s_active_n == 0) {
+    s_page = PAGE_NONE;
+    return;
+  }
   int home = effective_home_page();
   if (s_page != home) {
     s_page = home;
@@ -1629,7 +1755,9 @@ static void apply_bottom_settings(void) {
     s_rot_timer = NULL;
   }
   rebuild_active_pages();
-  if (s_bmode == BMODE_ROTATE) {
+  if (s_active_n == 0) {
+    s_page = PAGE_NONE;
+  } else if (s_bmode == BMODE_ROTATE) {
     if (active_page_index(s_page) < 0) {
       s_page = s_active_pages[0];
     }
@@ -1643,8 +1771,9 @@ static void apply_bottom_settings(void) {
 
 static void advance_page(void) {
   if (s_active_n <= 1) {
-    if (s_page != s_active_pages[0]) {
-      s_page = s_active_pages[0];
+    int target = (s_active_n == 0) ? PAGE_NONE : s_active_pages[0];
+    if (s_page != target) {
+      s_page = target;
       layer_mark_dirty(s_canvas);
     }
     return;
@@ -2152,7 +2281,8 @@ static void init(void) {
       s_trend_ts_valid = true;
     }
   }
-  s_page = (s_bmode == BMODE_ROTATE) ? s_active_pages[0] : effective_home_page();
+  s_page = (s_active_n == 0) ? PAGE_NONE
+           : ((s_bmode == BMODE_ROTATE) ? s_active_pages[0] : effective_home_page());
 
   if (s_intro_anim != INTRO_ANIM_OFF) {
     s_intro_state = INTRO_STATE_PENDING;
