@@ -302,7 +302,8 @@ static int dotbydot_threshold(int gcol, int r) {
 //   - INTRO_ANIM_SEGMENT: lights digits left-to-right, segment-by-segment (colon in place).
 //   - INTRO_ANIM_DOTBYDOT: lights individual dots in deterministic pseudo-random order.
 static void draw_dot_string(GContext *ctx, const char *str, int x, int y,
-                            int pitch, int dot, int gap_px, char hide,
+                            int pitch, int dot, int pitch_y, int dot_y,
+                            int gap_px, char hide,
                             int total_cols) {
   int len = (int)strlen(str);
   bool intro_active = (s_intro_state != INTRO_STATE_DONE &&
@@ -388,7 +389,7 @@ static void draw_dot_string(GContext *ctx, const char *str, int x, int y,
               continue;
             }
             graphics_fill_rect(ctx,
-              GRect(x + c * pitch, y + r * pitch, dot, dot), 0, GCornerNone);
+              GRect(x + c * pitch, y + r * pitch_y, dot, dot_y), 0, GCornerNone);
           }
         }
       }
@@ -1501,51 +1502,51 @@ static void canvas_update(Layer *layer, GContext *ctx) {
     int cells = dot_string_cells(mid_str, 1);
     const int ampm_gap = 6;
     int pitch, dot, gap_px;
+    int pitch_y, dot_y;
     int x0, y0, h, digits_w, total_w;
     bool ampm_below = false;
     int total_cols = show_ampm ? (cells + 10) : cells;
 
     if (s_active_n == 0) {
-      // 0 active pages: maximize crisp integer-pitch dot-matrix time, then
-      // truly center it in the usable area below the top row. For time mode,
-      // size against the widest time string ("00:00" / "12:00") so digit
-      // scale never jumps at minute/hour rollovers. The candidate pitch is
-      // validated AT the centered position (not at any adjusted anchor), so
-      // scale and centering are self-consistent.
-      const char *size_ref = (s_mid == MID_TIME) ? (show_ampm ? "12:00" : "00:00") : mid_str;
+      // 0 active pages: vertical-stretch dot-matrix time. x keeps the largest
+      // crisp square-dot pitch; y stretches to a taller integer pitch so the
+      // block fills the usable area below the top row, then the block is
+      // vertically centered in that area. Sizing uses the widest time string
+      // ("00:00" / "12:00") so the scale never jumps at minute/hour
+      // rollovers.
       ampm_below = show_ampm;
 #ifdef PBL_ROUND
-      // Usable zone: below the top row down to the safe bottom edge of the
-      // inscribed circle area. Zone center is the anchor; no clamping.
+      // Usable zone: below the top row down to the safe bottom edge; the zone
+      // center is the anchor (no clamping). x pitch 7 is the max square-dot
+      // pitch whose reference block fits the inscribed safe circle at the
+      // true center; y pitch is then maximized the same way.
       const int top_end = (top_active == 0) ? 26 : ((top_active == 1) ? 48 : 62);
       const int avail_bot = (top_active == 0) ? 234 : 238;
       const int cy_zone = (top_end + avail_bot) / 2;
-      // Largest integer pitch whose block (digits + optional AM/PM badge),
-      // vertically centered at cy_zone, keeps the digit-block corners inside
-      // the inscribed safe circle (r = 126 around (130, 130)).
-      pitch = 5;
-      gap_px = 6;
-      for (int cand = 9; cand >= 5; cand--) {
-        int cd = cand - 1;
-        int cg = (cand >= 7) ? 4 : (cand + 1);
-        int cw = dot_string_pixel_width(size_ref, cand, cd, cg);
+      const char *size_ref = (s_mid == MID_TIME) ? (show_ampm ? "12:00" : "00:00") : mid_str;
+      pitch = 7;
+      dot = pitch - 1;
+      gap_px = 4;
+      const int ref_w = dot_string_pixel_width(size_ref, pitch, dot, gap_px);
+      const int hw = (ref_w + 1) / 2;
+      pitch_y = 7;
+      dot_y = 6;
+      for (int cand = 12; cand >= 7; cand--) {
         int ch = GLYPH_ROWS * cand - 1;
-        int block_h = ampm_below ? (ch + 10 + AMPM_H) : ch;
-        int ty0 = cy_zone - block_h / 2;
-        if (ty0 < top_end + 8 || ty0 + block_h > avail_bot) continue;
+        int bh = ampm_below ? (ch + 10 + AMPM_H) : ch;
+        int ty0 = cy_zone - bh / 2;
+        if (ty0 < top_end + 8 || ty0 + bh > avail_bot) continue;
         int dy_top = ty0 < 130 ? (130 - ty0) : (ty0 - 130);
-        int dy_bot = (ty0 + block_h) > 130 ? (ty0 + block_h - 130) : (130 - ty0 - block_h);
+        int dy_bot = (ty0 + bh) > 130 ? (ty0 + bh - 130) : (130 - ty0 - bh);
         int max_dy = dy_top > dy_bot ? dy_top : dy_bot;
-        int hw = (cw + 1) / 2;
         if (hw * hw + max_dy * max_dy <= 126 * 126) {
-          pitch = cand;
-          gap_px = cg;
+          pitch_y = cand;
+          dot_y = cand - 1;
           break;
         }
       }
-      dot = pitch - 1;
       digits_w = dot_string_pixel_width(mid_str, pitch, dot, gap_px);
-      h = GLYPH_ROWS * pitch - 1;
+      h = GLYPH_ROWS * pitch_y - 1;
       int block_h = ampm_below ? (h + 10 + AMPM_H) : h;
       y0 = cy_zone - block_h / 2;
       total_w = digits_w;
@@ -1553,28 +1554,18 @@ static void canvas_update(Layer *layer, GContext *ctx) {
 #else
       // Usable zone: below the top row down to the screen bottom edge (0-page
       // mode has no bottom content, so no extra bottom reserve; centering
-      // itself yields the bottom whitespace). Width is capped at 194 px
-      // (minimal 3 px safety margin per side on the 200 px screen).
+      // itself yields the bottom whitespace). x pitch 7 fills the 194 px
+      // safe width; y pitch 11 per the chosen fill variant.
       const int top_end = (top_active == 0) ? 8 : 28;
       const int avail_bot = bounds.size.h;
       const int avail_h = avail_bot - top_end;
-      pitch = 5;
-      gap_px = 6;
-      for (int cand = 9; cand >= 5; cand--) {
-        int cd = cand - 1;
-        int cg = (cand >= 7) ? 4 : (cand + 1);
-        int cw = dot_string_pixel_width(size_ref, cand, cd, cg);
-        int ch = GLYPH_ROWS * cand - 1;
-        int block_h = ampm_below ? (ch + 10 + AMPM_H) : ch;
-        if (cw <= 194 && block_h <= avail_h) {
-          pitch = cand;
-          gap_px = cg;
-          break;
-        }
-      }
+      pitch = 7;
       dot = pitch - 1;
+      gap_px = 4;
+      pitch_y = 11;
+      dot_y = 10;
       digits_w = dot_string_pixel_width(mid_str, pitch, dot, gap_px);
-      h = GLYPH_ROWS * pitch - 1;
+      h = GLYPH_ROWS * pitch_y - 1;
       int block_h = ampm_below ? (h + 10 + AMPM_H) : h;
       y0 = top_end + (avail_h - block_h) / 2;
       total_w = digits_w;
@@ -1606,9 +1597,13 @@ static void canvas_update(Layer *layer, GContext *ctx) {
       x0 = (bounds.size.w - total_w) / 2;
       y0 = mid_y_top + (mid_y_h - h) / 2;
     }
+    if (s_active_n != 0) {
+      pitch_y = pitch;
+      dot_y = dot;
+    }
 
     char hide = (!intro_active && s_mid == MID_TIME && s_blink && !s_colon_on) ? ':' : 0;
-    draw_dot_string(ctx, mid_str, x0, y0, pitch, dot, gap_px, hide, total_cols);
+    draw_dot_string(ctx, mid_str, x0, y0, pitch, dot, pitch_y, dot_y, gap_px, hide, total_cols);
     if (show_ampm) {
       if (ampm_below) {
         draw_ampm_badge(ctx, is_pm, (bounds.size.w - AMPM_W) / 2, y0 + h + 10,
