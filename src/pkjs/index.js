@@ -77,6 +77,13 @@ var clayConfig = [
       },
       {
         type: 'toggle',
+        messageKey: 'ShowAmPm',
+        defaultValue: true,
+        label: '显示 AM/PM',
+        description: '仅 12 小时制下生效；关闭后大时间按无徽章宽度居中'
+      },
+      {
+        type: 'toggle',
         messageKey: 'Blink',
         defaultValue: false,
         label: '冒号闪烁',

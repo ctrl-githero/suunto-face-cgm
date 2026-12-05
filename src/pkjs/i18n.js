@@ -22,6 +22,7 @@ function makeLocale(cfg) {
     ColorAccents: cfg.ColorAccents,
     IntroAnim: cfg.IntroAnim,
     TimeFmt: cfg.TimeFmt,
+    ShowAmPm: cfg.ShowAmPm,
     Blink: cfg.Blink,
     Top1: tops.Top1,
     Top2: tops.Top2,
@@ -92,6 +93,10 @@ var I18N = {
     TimeFmt: {
       label: '时间制式',
       options: ['24 小时制', '12 小时制（AM / PM）']
+    },
+    ShowAmPm: {
+      label: '显示 AM/PM',
+      description: '仅 12 小时制下生效；关闭后大时间按无徽章宽度居中'
     },
     Blink: {
       label: '冒号闪烁',
@@ -184,6 +189,10 @@ var I18N = {
       label: '時間制式',
       options: ['24 小時制', '12 小時制（AM / PM）']
     },
+    ShowAmPm: {
+      label: '顯示 AM/PM',
+      description: '僅 12 小時制下生效；關閉後大時間依無徽章寬度置中'
+    },
     Blink: {
       label: '冒號閃爍',
       description: '開啟後螢幕每秒更新一次，耗電明顯增加'
@@ -274,6 +283,10 @@ var I18N = {
     TimeFmt: {
       label: 'Time Format',
       options: ['24-Hour', '12-Hour (AM / PM)']
+    },
+    ShowAmPm: {
+      label: 'Show AM/PM',
+      description: 'Only applies in 12-hour mode; when off, the time is centered without the badge'
     },
     Blink: {
       label: 'Blinking Colon',
@@ -366,6 +379,10 @@ var I18N = {
       label: '時刻形式',
       options: ['24時間表示', '12時間表示（AM / PM）']
     },
+    ShowAmPm: {
+      label: 'AM/PM を表示',
+      description: '12時間制の場合のみ有効。オフ時はバッジなしの幅で中央配置'
+    },
     Blink: {
       label: 'コロンの点滅',
       description: 'オンにすると毎秒画面を更新するため、バッテリー消費が大幅に増えます。'
@@ -456,6 +473,10 @@ var I18N = {
     TimeFmt: {
       label: '시간 형식',
       options: ['24시간제', '12시간제 (AM / PM)']
+    },
+    ShowAmPm: {
+      label: 'AM/PM 표시',
+      description: '12시간제에서만 적용. 끄면 배지 없는 너비로 가운데 정렬'
     },
     Blink: {
       label: '콜론 깜박임',
@@ -548,6 +569,10 @@ var I18N = {
       label: 'Zeitformat',
       options: ['24 Stunden', '12 Stunden (AM / PM)']
     },
+    ShowAmPm: {
+      label: 'AM/PM anzeigen',
+      description: 'Nur im 12-Stunden-Format wirksam; bei Aus wird ohne Abzeichen zentriert'
+    },
     Blink: {
       label: 'Blinkender Doppelpunkt',
       description: 'Aktualisiert das Display jede Sekunde — erhöht den Akkuverbrauch spürbar.'
@@ -638,6 +663,10 @@ var I18N = {
     TimeFmt: {
       label: 'Format de l’heure',
       options: ['24 heures', '12 heures (AM / PM)']
+    },
+    ShowAmPm: {
+      label: 'Afficher AM/PM',
+      description: 'Actif uniquement au format 12 h ; sinon l’heure est centrée sans badge'
     },
     Blink: {
       label: 'Deux-points clignotants',
@@ -730,6 +759,10 @@ var I18N = {
       label: 'Formato de hora',
       options: ['24 horas', '12 horas (AM / PM)']
     },
+    ShowAmPm: {
+      label: 'Mostrar AM/PM',
+      description: 'Solo en formato de 12 horas; al desactivar, la hora se centra sin insignia'
+    },
     Blink: {
       label: 'Dos puntos parpadeantes',
       description: 'Actualiza la pantalla cada segundo; aumenta notablemente el consumo de batería.'
@@ -820,6 +853,10 @@ var I18N = {
     TimeFmt: {
       label: 'Formato ora',
       options: ['24 ore', '12 ore (AM / PM)']
+    },
+    ShowAmPm: {
+      label: 'Mostra AM/PM',
+      description: 'Solo nel formato 12 ore; se disattivato, l’ora è centrata senza badge'
     },
     Blink: {
       label: 'Due punti lampeggianti',
@@ -912,6 +949,10 @@ var I18N = {
       label: 'Formato de hora',
       options: ['24 horas', '12 horas (AM / PM)']
     },
+    ShowAmPm: {
+      label: 'Mostrar AM/PM',
+      description: 'Apenas no formato de 12 horas; ao desativar, a hora é centrada sem o distintivo'
+    },
     Blink: {
       label: 'Dois-pontos piscando',
       description: 'Atualiza a tela a cada segundo — aumenta visivelmente o consumo de bateria.'
@@ -1002,6 +1043,10 @@ var I18N = {
     TimeFmt: {
       label: 'Tijdnotatie',
       options: ['24-uurs', '12-uurs (AM / PM)']
+    },
+    ShowAmPm: {
+      label: 'AM/PM weergeven',
+      description: 'Alleen bij 12-uursweergave; bij uit wordt de tijd zonder badge gecentreerd'
     },
     Blink: {
       label: 'Knipperende dubbele punt',
@@ -1094,6 +1139,10 @@ var I18N = {
       label: 'Формат времени',
       options: ['24 часа', '12 часов (AM / PM)']
     },
+    ShowAmPm: {
+      label: 'Показывать AM/PM',
+      description: 'Действует только в 12-часовом формате; при отключении время центрируется без значка'
+    },
     Blink: {
       label: 'Мигающее двоеточие',
       description: 'Обновляет экран каждую секунду — заметно увеличивает расход батареи.'
@@ -1185,6 +1234,10 @@ var I18N = {
       label: 'Ajan muoto',
       options: ['24 tuntia', '12 tuntia (AM / PM)']
     },
+    ShowAmPm: {
+      label: 'Näytä AM/PM',
+      description: 'Vain 12 tunnin muodossa; pois päältä kello keskitetään ilman merkkiä'
+    },
     Blink: {
       label: 'Vilkkuva kaksoispiste',
       description: 'Päivittää näytön joka sekunti — lisää akun kulutusta huomattavasti.'
@@ -1275,6 +1328,10 @@ var I18N = {
     TimeFmt: {
       label: 'Format czasu',
       options: ['24-godzinny', '12-godzinny (AM / PM)']
+    },
+    ShowAmPm: {
+      label: 'Pokaż AM/PM',
+      description: 'Tylko w formacie 12-godzinnym; po wyłączeniu godzina jest wyśrodkowana bez oznaczenia'
     },
     Blink: {
       label: 'Migający dwukropek',

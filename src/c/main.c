@@ -50,6 +50,7 @@
 #define PERSIST_PAGE_SLOT2 37
 #define PERSIST_PAGE_SLOT3 38
 #define PERSIST_PAGE_SLOT4 39
+#define PERSIST_SHOW_AMPM 40
 
 enum { CELL_STEPS, CELL_HR, CELL_BATT, CELL_TEMP, CELL_DATE, CELL_NONE };
 enum { MID_TIME, MID_STEPS, MID_HR };
@@ -143,6 +144,7 @@ static int s_time_fmt = TFMT_24H;
 static int s_temp_unit = TEMP_UNIT_C;
 static int s_wx_icon = WX_STYLE_SWISS;
 static int s_show_alarm = 0;
+static int s_show_ampm = 1;
 static int s_color_accents = 0;
 static int s_intro_anim = INTRO_ANIM_DOTBYDOT;
 static int s_intro_state = INTRO_STATE_DONE;
@@ -1494,7 +1496,7 @@ static void canvas_update(Layer *layer, GContext *ctx) {
     h12 = t->tm_hour % 12;
     if (h12 == 0) h12 = 12;
     snprintf(mid_str, sizeof(mid_str), "%d:%02d", h12, t->tm_min);
-    show_ampm = true;
+    show_ampm = (s_show_ampm != 0);
   } else {
     snprintf(mid_str, sizeof(mid_str), "%02d:%02d", t->tm_hour, t->tm_min);
   }
@@ -1974,6 +1976,11 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
       persist_write_int(PERSIST_TEMP_UNIT, v);
     }
   }
+  if ((tp = dict_find(iter, MESSAGE_KEY_ShowAmPm))) {
+    int v = tuple_int(tp, s_show_ampm);
+    s_show_ampm = (v != 0) ? 1 : 0;
+    persist_write_int(PERSIST_SHOW_AMPM, s_show_ampm);
+  }
   if ((tp = dict_find(iter, MESSAGE_KEY_ShowAlarm))) {
     int v = tuple_int(tp, s_show_alarm);
     s_show_alarm = (v != 0) ? 1 : 0;
@@ -2224,6 +2231,7 @@ static void init(void) {
   load_persist_int(PERSIST_DATE_FMT, &s_date_fmt, 0, DFMT_COUNT - 1, DFMT_WD_DM_DOT);
   load_persist_int(PERSIST_WX_ICON, &s_wx_icon, 0, WX_STYLE_COUNT - 1, WX_STYLE_SWISS);
   load_persist_int(PERSIST_TEMP_UNIT, &s_temp_unit, TEMP_UNIT_C, TEMP_UNIT_F, TEMP_UNIT_C);
+  load_persist_int(PERSIST_SHOW_AMPM, &s_show_ampm, 0, 1, 1);
   load_persist_int(PERSIST_SHOW_ALARM, &s_show_alarm, 0, 1, 0);
   load_persist_int(PERSIST_COLOR_ACCENTS, &s_color_accents, 0, 1, 0);
   load_persist_int(PERSIST_INTRO_ANIM, &s_intro_anim, INTRO_ANIM_OFF, INTRO_ANIM_COUNT - 1, INTRO_ANIM_DOTBYDOT);
