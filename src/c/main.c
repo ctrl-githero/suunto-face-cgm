@@ -78,19 +78,25 @@ enum { TAP_OFF, TAP_SINGLE };
 #define BEZEL_TAIL_MAX_JERK      160
 #define BEZEL_MIN_COS_ANGLE      0.951
 
-// v0.9.24 Smart Raise Light, relative-rotation edition (replaces v0.9.23's
-// absolute-pose state machine, which never armed when lying down).
-// Pipeline: calm >=300ms -> baseline gravity (EMA) -> within 1.5s the vector
-// rotates >=35deg vs baseline, smoothly (knock spikes abort) -> settle with
-// jerk <=200mg for 150ms at the new pose -> light_enable_interaction().
-#define WR_STILL_JERK_MG       150    // calm tracking threshold (20ms L1)
-#define WR_BASE_STILL_SAMPLES   15    // 300ms calm required for baseline
-#define WR_RAISE_COS           0.819  // cos(35deg): min rotation vs baseline
-#define WR_RAISE_WINDOW_MS    1500    // rotation must complete within 1.5s
-#define WR_SPIKE_JERK_MG       260    // knock-level spike aborts the raise
-#define WR_SETTLE_JERK_MG      200    // settle threshold at the new pose
-#define WR_SETTLE_SAMPLES        8    // ~150ms stable
-#define WR_LIGHT_COOLDOWN_MS  3000    // min interval between light triggers
+// v0.9.25 Smart Raise Light — dual-path detection (shared 3s cooldown).
+// Path A (primary, hardware-proven standing/sitting in v0.9.23): absolute pose
+//   machine 垂臂(z>=-350mg) -> 观看(z<=-580mg) -> settle 120ms (anchor dev<=200mg).
+// Path B (secondary, covers lying down): relative rotation vs a stillness
+//   baseline that FREEZES the moment rotation starts: >=30deg within 2s, no
+//   spike abort (knocks are handled by the bezel pipeline anyway; a knock
+//   lighting the screen is harmless), settle 100ms.
+// Either path lights via light_enable_interaction() only; never light_enable(false).
+#define WRA_AWAY_Z_MIN        -350
+#define WRA_VIEW_Z_MAX        -580
+#define WRA_SETTLE_DEV         200
+#define WRA_SETTLE_SAMPLES       6   // ~120ms at 50Hz
+#define WRB_STILL_JERK_MG      150
+#define WRB_BASE_STILL_SAMPLES  15   // 300ms still -> baseline valid
+#define WRB_RAISE_COS         0.866  // cos(30deg)
+#define WRB_RAISE_WINDOW_MS   2000
+#define WRB_SETTLE_JERK_MG     200
+#define WRB_SETTLE_SAMPLES       5   // ~100ms at 50Hz
+#define WR_LIGHT_COOLDOWN_MS  3000
 enum { WX_STYLE_SOLID = 0, WX_STYLE_SWISS = 1, WX_STYLE_COUNT };
 enum { PAGE_DATE, PAGE_WEATHER, PAGE_TREND, PAGE_FIT, PAGE_COUNT };
 #define PAGE_NONE PAGE_COUNT
@@ -191,13 +197,18 @@ static bool s_has_tap = false;
 static uint32_t s_last_tap_ms = 0;
 static int s_smart_light = 0;
 
-// v0.9.24 relative wrist-raise detector state
-static bool s_wr_base_valid = false;
-static int32_t s_wr_bx = 0, s_wr_by = 0, s_wr_bz = 0;
-static int s_wr_still = 0;
-static bool s_wr_raising = false;
-static uint64_t s_wr_raise_start_ms = 0;
-static int s_wr_settle = 0;
+// v0.9.25 dual-path wrist-raise detector state
+// Path A: absolute pose machine
+static bool s_pa_armed = false;
+static int s_pa_settle = 0;
+static int16_t s_pa_rx = 0, s_pa_ry = 0, s_pa_rz = 0;
+// Path B: relative rotation vs frozen stillness baseline
+static bool s_rb_valid = false;
+static int32_t s_rb_bx = 0, s_rb_by = 0, s_rb_bz = 0;
+static int s_rb_still = 0;
+static bool s_rb_active = false;
+static uint64_t s_rb_start_ms = 0;
+static int s_rb_settle = 0;
 static uint64_t s_last_light_ms = 0;
 
 // v0.9.22 bezel-tap discriminator state
@@ -2060,66 +2071,89 @@ static void accel_data_handler(AccelData *data, uint32_t num_samples) {
       }
     }
 
-    // v0.9.24 Smart Raise Light: RELATIVE wrist-rotation detection (works
-    // standing, sitting, or lying down -- no absolute-pose assumptions).
-    // calm >=300ms -> baseline (EMA); rotation >=35deg vs baseline within
-    // 1.5s, smoothly (knock spikes abort); settle jerk <=200mg for 150ms at
-    // the new pose -> light_enable_interaction(). Never light_enable(false).
+    // v0.9.25 Smart Raise Light: dual-path detection. Either path confirmed
+    // -> light_enable_interaction() (system-managed duration). Never
+    // light_enable(false): we never cut a system-lit light.
     if (s_smart_light && s_accel_has_prev) {
       int jx = abs((int)x - (int)s_prev_x);
       int jy = abs((int)y - (int)s_prev_y);
       int jz = abs((int)z - (int)s_prev_z);
       int wj = jx + jy + jz;
-      if (!s_wr_raising) {
-        if (wj <= WR_STILL_JERK_MG) {
-          s_wr_still++;
-          if (s_wr_still >= WR_BASE_STILL_SAMPLES) {
-            if (!s_wr_base_valid) {
-              s_wr_bx = x; s_wr_by = y; s_wr_bz = z;
-              s_wr_base_valid = true;
+
+      // ---- Path A: absolute pose machine (垂臂 -> 观看 -> 停稳) ----
+      if (z >= WRA_AWAY_Z_MIN) {
+        s_pa_armed = true;
+        s_pa_settle = 0;
+      } else if (s_pa_armed && z <= WRA_VIEW_Z_MAX) {
+        if (s_pa_settle == 0) {
+          s_pa_rx = x; s_pa_ry = y; s_pa_rz = z;
+          s_pa_settle = 1;
+        } else {
+          int adev = abs((int)x - (int)s_pa_rx) +
+                     abs((int)y - (int)s_pa_ry) +
+                     abs((int)z - (int)s_pa_rz);
+          if (adev > WRA_SETTLE_DEV) {
+            s_pa_rx = x; s_pa_ry = y; s_pa_rz = z;
+            s_pa_settle = 1;                       // still moving: re-anchor
+          } else if (++s_pa_settle >= WRA_SETTLE_SAMPLES) {
+            s_pa_armed = false;
+            s_pa_settle = 0;
+            if (sample64 > s_last_light_ms + WR_LIGHT_COOLDOWN_MS) {
+              s_last_light_ms = sample64;
+              light_enable_interaction();
+            }
+          }
+        }
+      }
+
+      // ---- Path B: relative rotation vs frozen stillness baseline ----
+      if (!s_rb_active) {
+        if (wj <= WRB_STILL_JERK_MG) {
+          s_rb_still++;
+          if (s_rb_still >= WRB_BASE_STILL_SAMPLES) {
+            if (!s_rb_valid) {
+              s_rb_bx = x; s_rb_by = y; s_rb_bz = z;
+              s_rb_valid = true;
             } else {
-              // slow EMA follows the resting pose
-              s_wr_bx = (s_wr_bx * 7 + x) / 8;
-              s_wr_by = (s_wr_by * 7 + y) / 8;
-              s_wr_bz = (s_wr_bz * 7 + z) / 8;
+              // EMA follows the resting pose while the wrist is still
+              s_rb_bx = (s_rb_bx * 7 + x) / 8;
+              s_rb_by = (s_rb_by * 7 + y) / 8;
+              s_rb_bz = (s_rb_bz * 7 + z) / 8;
             }
           }
         } else {
-          s_wr_still = 0;
-          if (wj >= WR_SPIKE_JERK_MG) {
-            // knock / violent jolt: not a raise (bezel pipeline handles taps)
-          } else if (s_wr_base_valid) {
-            s_wr_raising = true;
-            s_wr_raise_start_ms = sample64;
-            s_wr_settle = 0;
+          s_rb_still = 0;
+          if (s_rb_valid) {
+            // rotation starts: FREEZE the baseline right here
+            s_rb_active = true;
+            s_rb_start_ms = sample64;
+            s_rb_settle = 0;
           }
         }
       } else {
-        if (wj >= WR_SPIKE_JERK_MG ||
-            sample64 > s_wr_raise_start_ms + WR_RAISE_WINDOW_MS) {
-          // spike or too slow: abort, rebuild baseline at the new pose
-          s_wr_raising = false;
-          s_wr_base_valid = false;
-          s_wr_still = 0;
-          s_wr_settle = 0;
-        } else if (vec_cos_angle(s_wr_bx, s_wr_by, s_wr_bz, x, y, z) <= WR_RAISE_COS) {
-          // >=35deg rotation achieved: require a 150ms settle at the new pose
-          if (wj <= WR_SETTLE_JERK_MG) {
-            if (++s_wr_settle >= WR_SETTLE_SAMPLES) {
-              s_wr_raising = false;
-              s_wr_base_valid = false;
-              s_wr_still = 0;
-              s_wr_settle = 0;
+        if (sample64 > s_rb_start_ms + WRB_RAISE_WINDOW_MS) {
+          // window expired: rebuild baseline at the new pose
+          s_rb_active = false;
+          s_rb_valid = false;
+          s_rb_still = 0;
+          s_rb_settle = 0;
+        } else if (vec_cos_angle(s_rb_bx, s_rb_by, s_rb_bz, x, y, z) <= WRB_RAISE_COS) {
+          if (wj <= WRB_SETTLE_JERK_MG) {
+            if (++s_rb_settle >= WRB_SETTLE_SAMPLES) {
+              s_rb_active = false;
+              s_rb_valid = false;
+              s_rb_still = 0;
+              s_rb_settle = 0;
               if (sample64 > s_last_light_ms + WR_LIGHT_COOLDOWN_MS) {
                 s_last_light_ms = sample64;
                 light_enable_interaction();
               }
             }
           } else {
-            s_wr_settle = 0;
+            s_rb_settle = 0;
           }
         } else {
-          s_wr_settle = 0;
+          s_rb_settle = 0;
         }
       }
     }
@@ -2164,10 +2198,12 @@ static void apply_tap_settings(void) {
     bezel_reset_state();
     s_accel_has_prev = false;
     s_accel_has_prev2 = false;
-    s_wr_base_valid = false;
-    s_wr_raising = false;
-    s_wr_still = 0;
-    s_wr_settle = 0;
+    s_pa_armed = false;
+    s_pa_settle = 0;
+    s_rb_valid = false;
+    s_rb_active = false;
+    s_rb_still = 0;
+    s_rb_settle = 0;
     accel_service_set_sampling_rate(ACCEL_SAMPLING_50HZ);
     accel_data_service_subscribe(BEZEL_ACCEL_BATCH_SIZE, accel_data_handler);
     s_tap_subscribed = true;
