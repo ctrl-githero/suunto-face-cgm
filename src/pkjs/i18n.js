@@ -48,7 +48,10 @@ function makeLocale(cfg) {
     StepGoal: cfg.StepGoal,
     WxIcon: cfg.WxIcon,
     TempUnit: cfg.TempUnit,
-    ShowAlarm: cfg.ShowAlarm
+    ShowAlarm: cfg.ShowAlarm,
+    NsUrl: cfg.NsUrl,
+    NsToken: cfg.NsToken,
+    GluUnit: cfg.GluUnit
   };
 }
 
@@ -83,7 +86,8 @@ var I18N = {
       SecBottom: '信息页与轮换',
       SecWeather: '天气',
       SecIntro: '入场动画',
-      SecOther: '健康与其他'
+      SecOther: '健康与其他',
+      SecNightscout: 'Nightscout 血糖'
     },
     Lang: {
       label: '菜单语言 / Menu Language',
@@ -142,7 +146,7 @@ var I18N = {
     top1: '顶部左格',
     top2: '顶部中格',
     top3: '顶部右格',
-    topOpts: ['步数', '心率', '电量', '温度', '日期', '不显示'],
+    topOpts: ['步数', '心率', '电量', '温度', '日期', '血糖', '不显示'],
     Mid: {
       label: '中间大数字',
       options: ['时间', '步数', '心率']
@@ -191,6 +195,18 @@ var I18N = {
     },
     ShowAlarm: {
       label: '显示下一个闹钟 (FIT 页)'
+    },
+    NsUrl: {
+      label: 'Nightscout 地址',
+      description: '如 https://ns.example.top，只填域名部分，不要带 /api 路径'
+    },
+    NsToken: {
+      label: '只读 API token',
+      description: '在 Nightscout 管理页建只读 subject 的 token 后填这里；只保存在手机上，不会发到手表'
+    },
+    GluUnit: {
+      label: '血糖单位',
+      options: ['mmol/L', 'mg/dL']
     }
   }),
 
@@ -266,7 +282,7 @@ var I18N = {
     top1: '頂部左格',
     top2: '頂部中格',
     top3: '頂部右格',
-    topOpts: ['步數', '心率', '電量', '溫度', '日期', '不顯示'],
+    topOpts: ['步數', '心率', '電量', '溫度', '日期', '血糖', '不顯示'],
     Mid: {
       label: '中央大數字',
       options: ['時間', '步數', '心率']
@@ -331,7 +347,8 @@ var I18N = {
       SecBottom: 'Info Pages & Rotation',
       SecWeather: 'Weather',
       SecIntro: 'Intro Animation',
-      SecOther: 'Fitness & Other'
+      SecOther: 'Fitness & Other',
+      SecNightscout: 'Nightscout Glucose'
     },
     Lang: {
       label: 'Menu Language',
@@ -390,7 +407,7 @@ var I18N = {
     top1: 'Top Left',
     top2: 'Top Center',
     top3: 'Top Right',
-    topOpts: ['Steps', 'Heart Rate', 'Battery', 'Temperature', 'Date', 'None'],
+    topOpts: ['Steps', 'Heart Rate', 'Battery', 'Temperature', 'Date', 'Glucose', 'None'],
     Mid: {
       label: 'Main Display',
       options: ['Time', 'Steps', 'Heart Rate']
@@ -439,6 +456,18 @@ var I18N = {
     },
     ShowAlarm: {
       label: 'Show Next Alarm (FIT Page)'
+    },
+    NsUrl: {
+      label: 'Nightscout URL',
+      description: 'e.g. https://ns.example.top — host only, no /api path'
+    },
+    NsToken: {
+      label: 'Read-only API token',
+      description: 'Create a read-only subject token in Nightscout admin and paste it here; stored on the phone only, never sent to the watch'
+    },
+    GluUnit: {
+      label: 'Glucose Unit',
+      options: ['mmol/L', 'mg/dL']
     }
   }),
 
@@ -514,7 +543,7 @@ var I18N = {
     top1: '上部（左）',
     top2: '上部（中央）',
     top3: '上部（右）',
-    topOpts: ['歩数', '心拍数', 'バッテリー', '気温', '日付', '表示しない'],
+    topOpts: ['歩数', '心拍数', 'バッテリー', '気温', '日付', '血糖値', '表示しない'],
     Mid: {
       label: '中央の大きな数字',
       options: ['時刻', '歩数', '心拍数']
@@ -638,7 +667,7 @@ var I18N = {
     top1: '상단 왼쪽',
     top2: '상단 가운데',
     top3: '상단 오른쪽',
-    topOpts: ['걸음 수', '심박수', '배터리', '기온', '날짜', '표시 안 함'],
+    topOpts: ['걸음 수', '심박수', '배터리', '기온', '날짜', '혈당', '표시 안 함'],
     Mid: {
       label: '중앙 큰 숫자',
       options: ['시간', '걸음 수', '심박수']
@@ -762,7 +791,7 @@ var I18N = {
     top1: 'Oben links',
     top2: 'Oben Mitte',
     top3: 'Oben rechts',
-    topOpts: ['Schritte', 'Herzfrequenz', 'Akku', 'Temperatur', 'Datum', 'Ausblenden'],
+    topOpts: ['Schritte', 'Herzfrequenz', 'Akku', 'Temperatur', 'Datum', 'Glukose', 'Ausblenden'],
     Mid: {
       label: 'Hauptanzeige',
       options: ['Uhrzeit', 'Schritte', 'Herzfrequenz']
@@ -886,7 +915,7 @@ var I18N = {
     top1: 'Haut gauche',
     top2: 'Haut centre',
     top3: 'Haut droite',
-    topOpts: ['Pas', 'Fréquence cardiaque', 'Batterie', 'Température', 'Date', 'Aucun'],
+    topOpts: ['Pas', 'Fréquence cardiaque', 'Batterie', 'Température', 'Date', 'Glycémie', 'Aucun'],
     Mid: {
       label: 'Affichage principal',
       options: ['Heure', 'Pas', 'Fréquence cardiaque']
@@ -1010,7 +1039,7 @@ var I18N = {
     top1: 'Superior izquierda',
     top2: 'Superior centro',
     top3: 'Superior derecha',
-    topOpts: ['Pasos', 'Frecuencia cardíaca', 'Batería', 'Temperatura', 'Fecha', 'Ninguno'],
+    topOpts: ['Pasos', 'Frecuencia cardíaca', 'Batería', 'Temperatura', 'Fecha', 'Glucosa', 'Ninguno'],
     Mid: {
       label: 'Pantalla principal',
       options: ['Hora', 'Pasos', 'Frecuencia cardíaca']
@@ -1134,7 +1163,7 @@ var I18N = {
     top1: 'In alto a sinistra',
     top2: 'In alto al centro',
     top3: 'In alto a destra',
-    topOpts: ['Passi', 'Battito cardiaco', 'Batteria', 'Temperatura', 'Data', 'Nessuno'],
+    topOpts: ['Passi', 'Battito cardiaco', 'Batteria', 'Temperatura', 'Data', 'Glicemia', 'Nessuno'],
     Mid: {
       label: 'Display principale',
       options: ['Ora', 'Passi', 'Battito cardiaco']
@@ -1258,7 +1287,7 @@ var I18N = {
     top1: 'Topo esquerda',
     top2: 'Topo centro',
     top3: 'Topo direita',
-    topOpts: ['Passos', 'Batimentos', 'Bateria', 'Temperatura', 'Data', 'Nenhum'],
+    topOpts: ['Passos', 'Batimentos', 'Bateria', 'Temperatura', 'Data', 'Glicose', 'Nenhum'],
     Mid: {
       label: 'Exibição principal',
       options: ['Hora', 'Passos', 'Batimentos']
@@ -1382,7 +1411,7 @@ var I18N = {
     top1: 'Linksboven',
     top2: 'Middenboven',
     top3: 'Rechtsboven',
-    topOpts: ['Stappen', 'Hartslag', 'Batterij', 'Temperatuur', 'Datum', 'Geen'],
+    topOpts: ['Stappen', 'Hartslag', 'Batterij', 'Temperatuur', 'Datum', 'Glucose', 'Geen'],
     Mid: {
       label: 'Hoofddisplay',
       options: ['Tijd', 'Stappen', 'Hartslag']
@@ -1506,7 +1535,7 @@ var I18N = {
     top1: 'Верх слева',
     top2: 'Верх по центру',
     top3: 'Верх справа',
-    topOpts: ['Шаги', 'Пульс', 'Батарея', 'Температура', 'Дата', 'Скрыть'],
+    topOpts: ['Шаги', 'Пульс', 'Батарея', 'Температура', 'Дата', 'Глюкоза', 'Скрыть'],
     Mid: {
       label: 'Крупные цифры',
       options: ['Время', 'Шаги', 'Пульс']
@@ -1630,7 +1659,7 @@ var I18N = {
     top1: 'Ylhäällä vasen',
     top2: 'Ylhäällä keski',
     top3: 'Ylhäällä oikea',
-    topOpts: ['Askeleet', 'Syke', 'Akku', 'Lämpötila', 'Päivämäärä', 'Ei mitään'],
+    topOpts: ['Askeleet', 'Syke', 'Akku', 'Lämpötila', 'Päivämäärä', 'Glukoosi', 'Ei mitään'],
     Mid: {
       label: 'Päänäyttö',
       options: ['Aika', 'Askeleet', 'Syke']
@@ -1754,7 +1783,7 @@ var I18N = {
     top1: 'Góra lewa',
     top2: 'Góra środek',
     top3: 'Góra prawa',
-    topOpts: ['Kroki', 'Tętno', 'Bateria', 'Temperatura', 'Data', 'Brak'],
+    topOpts: ['Kroki', 'Tętno', 'Bateria', 'Temperatura', 'Data', 'Glukoza', 'Brak'],
     Mid: {
       label: 'Główny wyświetlacz',
       options: ['Czas', 'Kroki', 'Tętno']
