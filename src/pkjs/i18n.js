@@ -29,6 +29,8 @@ function makeLocale(cfg) {
     SmartRaiseLight: cfg.SmartRaiseLight,
     RaiseSensitivity: cfg.RaiseSensitivity,
     SleepPause: cfg.SleepPause,
+    DiagClear: cfg.DiagClear,
+    diag: cfg.diag,
     Blink: cfg.Blink,
     Top1: tops.Top1,
     Top2: tops.Top2,
@@ -75,6 +77,7 @@ var I18N = {
     raiseSensInfo1: '正常：站、坐、躺都能亮，灵敏和误亮之间取平衡。',
     raiseSensInfo2: '激进：最跟手，轻微抬腕就亮；但走路摆臂等动作也更容易误亮。',
     sections: {
+      SecDiag: '诊断',
       SecAppearance: '外观',
       SecTopMid: '顶栏与主显示',
       SecBottom: '信息页与轮换',
@@ -119,6 +122,18 @@ var I18N = {
     SleepPause: {
       label: '深睡暂停',
       description: 'Pebble Health 判定深睡时停止抬腕采样，省电且不被翻身误亮；默认开启'
+    },
+    DiagClear: { label: '清除统计', description: '打开并保存后清零；开关会自动复位' },
+    diag: {
+      loading: '正在从手表读取…',
+      today: '今日亮屏：A 路 {a} 次 · B 路 {b} 次',
+      sleep: '最近一次睡眠期间亮屏：{n} 次',
+      pause: '深睡暂停：{s} → {e}',
+      pauseLive: '进行中',
+      pauseNone: '深睡暂停：尚无记录',
+      last8: '最近 8 次触发（新→旧）：',
+      none: '（暂无记录）',
+      updated: '数据更新于 {t}'
     },
     Blink: {
       label: '冒号闪烁',
@@ -186,6 +201,7 @@ var I18N = {
     raiseSensInfo1: '正常：站、坐、躺都能亮，靈敏與誤亮之間取平衡。',
     raiseSensInfo2: '激進：最跟手，輕微抬腕就亮；但走路擺臂等動作也更容易誤亮。',
     sections: {
+      SecDiag: '診斷',
       SecAppearance: '外觀',
       SecTopMid: '頂欄與主顯示',
       SecBottom: '資訊頁與輪換',
@@ -230,6 +246,18 @@ var I18N = {
     SleepPause: {
       label: '深睡暫停',
       description: 'Pebble Health 判定深睡時停止抬腕採樣，省電且不被翻身誤亮；預設開啟'
+    },
+    DiagClear: { label: '清除統計', description: '打開並儲存後清零；開關會自動復位' },
+    diag: {
+      loading: '正在從手錶讀取…',
+      today: '今日亮屏：A 路 {a} 次 · B 路 {b} 次',
+      sleep: '最近一次睡眠期間亮屏：{n} 次',
+      pause: '深睡暫停：{s} → {e}',
+      pauseLive: '進行中',
+      pauseNone: '深睡暫停：尚無記錄',
+      last8: '最近 8 次觸發（新→舊）：',
+      none: '（暫無記錄）',
+      updated: '資料更新於 {t}'
     },
     Blink: {
       label: '冒號閃爍',
@@ -297,6 +325,7 @@ var I18N = {
     raiseSensInfo1: 'Normal: works standing, sitting, and lying down — a balance of responsiveness and false-light control.',
     raiseSensInfo2: 'Aggressive: lights on the slightest raise; arm swings and similar motion may also false-light it.',
     sections: {
+      SecDiag: 'Diagnostics',
       SecAppearance: 'Appearance',
       SecTopMid: 'Top Bar & Main Display',
       SecBottom: 'Info Pages & Rotation',
@@ -341,6 +370,18 @@ var I18N = {
     SleepPause: {
       label: 'Pause in deep sleep',
       description: 'Stops raise detection while Pebble Health reports deep sleep — saves battery and prevents roll-over false lights; on by default'
+    },
+    DiagClear: { label: 'Clear statistics', description: 'Turn on and save to reset; the toggle resets itself' },
+    diag: {
+      loading: 'Reading from watch…',
+      today: 'Lights today: Path A {a} · Path B {b}',
+      sleep: 'Lights during last sleep: {n}',
+      pause: 'Deep-sleep pause: {s} → {e}',
+      pauseLive: 'ongoing',
+      pauseNone: 'Deep-sleep pause: no record yet',
+      last8: 'Last 8 activations (newest first):',
+      none: '(none yet)',
+      updated: 'Data updated at {t}'
     },
     Blink: {
       label: 'Blinking Colon',
@@ -408,6 +449,7 @@ var I18N = {
     raiseSensInfo1: '標準：立ち・座り・寝た姿勢すべてで点灯。反応と誤点灯抑制のバランス型。',
     raiseSensInfo2: '積極：わずかな腕上げでも点灯。腕の振りなどでも誤点灯しやすくなります。',
     sections: {
+      SecDiag: '診断',
       SecAppearance: '外観',
       SecTopMid: '上部バー・メイン表示',
       SecBottom: '情報ページ・切替',
@@ -452,6 +494,18 @@ var I18N = {
     SleepPause: {
       label: '深睡眠で一時停止',
       description: 'Pebble Health が深睡眠を検出している間は検知を停止。節電し、寝返りの誤点灯を防ぎます；初期値はオン'
+    },
+    DiagClear: { label: '統計をクリア', description: 'オンにして保存するとリセット。トグルは自動でオフに戻ります' },
+    diag: {
+      loading: '時計から読み取り中…',
+      today: '今日の点灯：A経路 {a} 回 · B経路 {b} 回',
+      sleep: '前回の睡眠中の点灯：{n} 回',
+      pause: '深睡眠停止：{s} → {e}',
+      pauseLive: '継続中',
+      pauseNone: '深睡眠停止：記録なし',
+      last8: '最近8回のトリガー（新しい順）：',
+      none: '（記録なし）',
+      updated: 'データ更新 {t}'
     },
     Blink: {
       label: 'コロンの点滅',
@@ -519,6 +573,7 @@ var I18N = {
     raiseSensInfo1: '보통: 서서/앉아서/누워서 모두 작동. 반응성과 오점등 억제의 균형.',
     raiseSensInfo2: '적극적: 살짝만 들어도 켜짐. 걸을 때 팔 흔들림 등에서도 켜질 수 있음.',
     sections: {
+      SecDiag: '진단',
       SecAppearance: '외관',
       SecTopMid: '상단 바 및 메인 표시',
       SecBottom: '정보 페이지 및 전환',
@@ -563,6 +618,18 @@ var I18N = {
     SleepPause: {
       label: '깊은 수면 시 일시중지',
       description: 'Pebble Health가 깊은 수면으로 판단하는 동안 감지를 중지합니다. 배터리 절약 및 뒤척임 오작동 방지; 기본값 켜짐'
+    },
+    DiagClear: { label: '통계 지우기', description: '켜고 저장하면 초기화됩니다. 토글은 자동으로 꺼집니다' },
+    diag: {
+      loading: '시계에서 읽는 중…',
+      today: '오늘 점등: 경로 A {a}회 · 경로 B {b}회',
+      sleep: '최근 수면 중 점등: {n}회',
+      pause: '깊은 수면 일시중지: {s} → {e}',
+      pauseLive: '진행 중',
+      pauseNone: '깊은 수면 일시중지: 기록 없음',
+      last8: '최근 8회 트리거(최신순):',
+      none: '(기록 없음)',
+      updated: '데이터 업데이트 {t}'
     },
     Blink: {
       label: '콜론 깜박임',
@@ -630,6 +697,7 @@ var I18N = {
     raiseSensInfo1: 'Normal: funktioniert im Stehen, Sitzen und Liegen — ausgewogen zwischen Reaktion und Fehlauslösungen.',
     raiseSensInfo2: 'Aggressiv: leuchtet bei kleinster Handhebung; Armbewegungen können es ebenfalls auslösen.',
     sections: {
+      SecDiag: 'Diagnose',
       SecAppearance: 'Darstellung',
       SecTopMid: 'Obere Leiste & Hauptanzeige',
       SecBottom: 'Infoseiten & Wechsel',
@@ -674,6 +742,18 @@ var I18N = {
     SleepPause: {
       label: 'Pause im Tiefschlaf',
       description: 'Stoppt die Erkennung, solange Pebble Health Tiefschlaf meldet — spart Akku und verhindert Fehlauslösungen durch Umdrehen; standardmäßig an'
+    },
+    DiagClear: { label: 'Statistik löschen', description: 'Einschalten und speichern zum Zurücksetzen; der Schalter stellt sich zurück' },
+    diag: {
+      loading: 'Von der Uhr lesen…',
+      today: 'Lichter heute: Pfad A {a} · Pfad B {b}',
+      sleep: 'Lichter im letzten Schlaf: {n}',
+      pause: 'Tiefschlaf-Pause: {s} → {e}',
+      pauseLive: 'läuft',
+      pauseNone: 'Tiefschlaf-Pause: noch kein Eintrag',
+      last8: 'Letzte 8 Auslösungen (neueste zuerst):',
+      none: '(noch keine)',
+      updated: 'Datenstand {t}'
     },
     Blink: {
       label: 'Blinkender Doppelpunkt',
@@ -741,6 +821,7 @@ var I18N = {
     raiseSensInfo1: 'Normale : fonctionne debout, assis et allongé — équilibre entre réactivité et faux déclenchements.',
     raiseSensInfo2: 'Agressive : s\'allume au moindre lever de poignet ; les mouvements de bras peuvent aussi la déclencher.',
     sections: {
+      SecDiag: 'Diagnostic',
       SecAppearance: 'Apparence',
       SecTopMid: 'Barre supérieure & Affichage principal',
       SecBottom: 'Pages d’info & Rotation',
@@ -785,6 +866,18 @@ var I18N = {
     SleepPause: {
       label: 'Pause en sommeil profond',
       description: 'Suspend la détection pendant le sommeil profond signalé par Pebble Health — économise la batterie et évite les allumages dus aux mouvements nocturnes ; activé par défaut'
+    },
+    DiagClear: { label: 'Effacer les statistiques', description: 'Activez puis enregistrez pour remettre à zéro ; l\'interrupteur se réinitialise' },
+    diag: {
+      loading: 'Lecture depuis la montre…',
+      today: 'Éclairages aujourd\'hui : voie A {a} · voie B {b}',
+      sleep: 'Éclairages pendant le dernier sommeil : {n}',
+      pause: 'Pause sommeil profond : {s} → {e}',
+      pauseLive: 'en cours',
+      pauseNone: 'Pause sommeil profond : aucun enregistrement',
+      last8: '8 dernières activations (plus récentes) :',
+      none: '(aucune)',
+      updated: 'Données mises à jour à {t}'
     },
     Blink: {
       label: 'Deux-points clignotants',
@@ -852,6 +945,7 @@ var I18N = {
     raiseSensInfo1: 'Normal: funciona de pie, sentado y tumbado — equilibrio entre respuesta y falsos encendidos.',
     raiseSensInfo2: 'Agresivo: se enciende con el menor gesto; movimientos como caminar también pueden activarlo.',
     sections: {
+      SecDiag: 'Diagnóstico',
       SecAppearance: 'Apariencia',
       SecTopMid: 'Barra superior y pantalla principal',
       SecBottom: 'Páginas de info y rotación',
@@ -896,6 +990,18 @@ var I18N = {
     SleepPause: {
       label: 'Pausa en sueño profundo',
       description: 'Detiene la detección mientras Pebble Health indica sueño profundo: ahorra batería y evita encendidos por vueltas en la cama; activado por defecto'
+    },
+    DiagClear: { label: 'Borrar estadísticas', description: 'Actívalo y guarda para reiniciar; el interruptor se restablece solo' },
+    diag: {
+      loading: 'Leyendo del reloj…',
+      today: 'Luces hoy: vía A {a} · vía B {b}',
+      sleep: 'Luces durante el último sueño: {n}',
+      pause: 'Pausa por sueño profundo: {s} → {e}',
+      pauseLive: 'en curso',
+      pauseNone: 'Pausa por sueño profundo: sin registros',
+      last8: 'Últimas 8 activaciones (más recientes):',
+      none: '(ninguna)',
+      updated: 'Datos actualizados a las {t}'
     },
     Blink: {
       label: 'Dos puntos parpadeantes',
@@ -963,6 +1069,7 @@ var I18N = {
     raiseSensInfo1: 'Normale: funziona in piedi, seduti e sdraiati — equilibrio tra reattività e accensioni involontarie.',
     raiseSensInfo2: 'Aggressiva: si accende al minimo sollevamento; i movimenti del braccio possono attivarla.',
     sections: {
+      SecDiag: 'Diagnostica',
       SecAppearance: 'Aspetto',
       SecTopMid: 'Barra superiore e display principale',
       SecBottom: 'Pagine info e rotazione',
@@ -1007,6 +1114,18 @@ var I18N = {
     SleepPause: {
       label: 'Pausa nel sonno profondo',
       description: 'Sospende il rilevamento mentre Pebble Health segnala sonno profondo — risparmia batteria ed evita accensioni involontarie nel sonno; attivata di default'
+    },
+    DiagClear: { label: 'Cancella statistiche', description: 'Attiva e salva per azzerare; l\'interruttore si reimposta da solo' },
+    diag: {
+      loading: 'Lettura dall\'orologio…',
+      today: 'Accensioni oggi: percorso A {a} · percorso B {b}',
+      sleep: 'Accensioni durante l\'ultimo sonno: {n}',
+      pause: 'Pausa sonno profondo: {s} → {e}',
+      pauseLive: 'in corso',
+      pauseNone: 'Pausa sonno profondo: nessuna registrazione',
+      last8: 'Ultime 8 attivazioni (dalla più recente):',
+      none: '(nessuna)',
+      updated: 'Dati aggiornati alle {t}'
     },
     Blink: {
       label: 'Due punti lampeggianti',
@@ -1074,6 +1193,7 @@ var I18N = {
     raiseSensInfo1: 'Normal: funciona em pé, sentado e deitado — equilíbrio entre resposta e ativações falsas.',
     raiseSensInfo2: 'Agressivo: acende ao menor levantar do pulso; balançar o braço também pode ativá-lo.',
     sections: {
+      SecDiag: 'Diagnóstico',
       SecAppearance: 'Aparência',
       SecTopMid: 'Barra superior e tela principal',
       SecBottom: 'Páginas de info e rotação',
@@ -1118,6 +1238,18 @@ var I18N = {
     SleepPause: {
       label: 'Pausa em sono profundo',
       description: 'Suspende a deteção enquanto o Pebble Health indica sono profundo — poupa bateria e evita ativações ao virar-se na cama; ativado por defeito'
+    },
+    DiagClear: { label: 'Limpar estatísticas', description: 'Ative e guarde para repor; o interruptor repõe-se automaticamente' },
+    diag: {
+      loading: 'A ler do relógio…',
+      today: 'Luzes hoje: via A {a} · via B {b}',
+      sleep: 'Luzes durante o último sono: {n}',
+      pause: 'Pausa em sono profundo: {s} → {e}',
+      pauseLive: 'em curso',
+      pauseNone: 'Pausa em sono profundo: sem registos',
+      last8: 'Últimas 8 ativações (mais recentes):',
+      none: '(nenhuma)',
+      updated: 'Dados atualizados às {t}'
     },
     Blink: {
       label: 'Dois-pontos piscando',
@@ -1185,6 +1317,7 @@ var I18N = {
     raiseSensInfo1: 'Normaal: werkt staand, zittend en liggend — balans tussen reactie en valse activering.',
     raiseSensInfo2: 'Aggressief: licht op bij de kleinste polsbeweging; armzwaaien kan het ook activeren.',
     sections: {
+      SecDiag: 'Diagnostiek',
       SecAppearance: 'Weergave',
       SecTopMid: 'Bovenbalk & Hoofddisplay',
       SecBottom: 'Infopagina’s & Rotatie',
@@ -1229,6 +1362,18 @@ var I18N = {
     SleepPause: {
       label: 'Pauze bij diepe slaap',
       description: 'Stopt de detectie zolang Pebble Health diepe slaap meldt — bespaart batterij en voorkomt vals licht bij omdraaien; standaard aan'
+    },
+    DiagClear: { label: 'Statistieken wissen', description: 'Zet aan en sla op om te wissen; de schakelaar reset zichzelf' },
+    diag: {
+      loading: 'Van horloge lezen…',
+      today: 'Lichten vandaag: pad A {a} · pad B {b}',
+      sleep: 'Lichten tijdens laatste slaap: {n}',
+      pause: 'Diepe-slaap-pauze: {s} → {e}',
+      pauseLive: 'lopend',
+      pauseNone: 'Diepe-slaap-pauze: nog geen registratie',
+      last8: 'Laatste 8 activeringen (nieuwste eerst):',
+      none: '(nog geen)',
+      updated: 'Gegevens bijgewerkt om {t}'
     },
     Blink: {
       label: 'Knipperende dubbele punt',
@@ -1296,6 +1441,7 @@ var I18N = {
     raiseSensInfo1: 'Обычная: работает стоя, сидя и лёжа — баланс отзывчивости и ложных включений.',
     raiseSensInfo2: 'Агрессивная: включается при малейшем подъёме руки; взмахи при ходьбе тоже могут её включать.',
     sections: {
+      SecDiag: 'Диагностика',
       SecAppearance: 'Внешний вид',
       SecTopMid: 'Верхняя строка и главный экран',
       SecBottom: 'Инфо-страницы и смена',
@@ -1340,6 +1486,18 @@ var I18N = {
     SleepPause: {
       label: 'Пауза в глубоком сне',
       description: 'Приостанавливает распознавание, пока Pebble Health сообщает о глубоком сне — экономит заряд и исключает ложные включения при ворочании; по умолчанию включено'
+    },
+    DiagClear: { label: 'Очистить статистику', description: 'Включите и сохраните для сброса; переключатель вернётся сам' },
+    diag: {
+      loading: 'Чтение с часов…',
+      today: 'Срабатываний сегодня: путь A {a} · путь B {b}',
+      sleep: 'Срабатываний за последний сон: {n}',
+      pause: 'Пауза в глубоком сне: {s} → {e}',
+      pauseLive: 'идёт',
+      pauseNone: 'Пауза в глубоком сне: записей нет',
+      last8: 'Последние 8 срабатываний (сначала новые):',
+      none: '(пока нет)',
+      updated: 'Данные обновлены в {t}'
     },
     Blink: {
       label: 'Мигающее двоеточие',
@@ -1407,6 +1565,7 @@ var I18N = {
     raiseSensInfo1: 'Normaali: toimii seisten, istuen ja makuulla — tasapaino herkkyyden ja väärien syttymisten välillä.',
     raiseSensInfo2: 'Aggressiivinen: syttyy pienimmästäkin ranteen noston; käden heilautukset voivat myös sytyttää sen.',
     sections: {
+      SecDiag: 'Diagnostiikka',
       SecAppearance: 'Ulkoasu',
       SecTopMid: 'Ylärivi ja päänäyttö',
       SecBottom: 'Tietosivut ja vaihto',
@@ -1451,6 +1610,18 @@ var I18N = {
     SleepPause: {
       label: 'Tauko syvässä unessa',
       description: 'Pysäyttää tunnistuksen, kun Pebble Health ilmoittaa syvää unta — säästää akkua ja estää vääriä syttymisiä kääntyillessä; oletuksena päällä'
+    },
+    DiagClear: { label: 'Tyhjennä tilastot', description: 'Laita päälle ja tallenna nollataksesi; kytkin palautuu itsestään' },
+    diag: {
+      loading: 'Luetaan kellosta…',
+      today: 'Sytytykset tänään: polku A {a} · polku B {b}',
+      sleep: 'Sytytykset viime unen aikana: {n}',
+      pause: 'Syvän unen tauko: {s} → {e}',
+      pauseLive: 'käynnissä',
+      pauseNone: 'Syvän unen tauko: ei merkintöjä',
+      last8: 'Viimeisimmät 8 laukaisua (uusin ensin):',
+      none: '(ei vielä)',
+      updated: 'Tiedot päivitetty {t}'
     },
     Blink: {
       label: 'Vilkkuva kaksoispiste',
@@ -1518,6 +1689,7 @@ var I18N = {
     raiseSensInfo1: 'Normalna: działa na stojąco, siedząco i leżąco — balans między czułością a fałszywymi włączeniami.',
     raiseSensInfo2: 'Agresywna: zapala się przy najlżejszym uniesieniu; machanie ręką też może ją włączyć.',
     sections: {
+      SecDiag: 'Diagnostyka',
       SecAppearance: 'Wygląd',
       SecTopMid: 'Górny pasek i główny ekran',
       SecBottom: 'Strony informacji i przełączanie',
@@ -1562,6 +1734,18 @@ var I18N = {
     SleepPause: {
       label: 'Pauza w głębokim śnie',
       description: 'Wstrzymuje wykrywanie, gdy Pebble Health zgłasza głęboki sen — oszczędza baterię i zapobiega przypadkowym włączeniom przy obracaniu się; domyślnie włączone'
+    },
+    DiagClear: { label: 'Wyczyść statystyki', description: 'Włącz i zapisz, aby wyzerować; przełącznik sam się zresetuje' },
+    diag: {
+      loading: 'Odczyt z zegarka…',
+      today: 'Włączenia dziś: ścieżka A {a} · ścieżka B {b}',
+      sleep: 'Włączenia podczas ostatniego snu: {n}',
+      pause: 'Pauza w głębokim śnie: {s} → {e}',
+      pauseLive: 'trwa',
+      pauseNone: 'Pauza w głębokim śnie: brak zapisów',
+      last8: 'Ostatnie 8 aktywacji (od najnowszej):',
+      none: '(brak)',
+      updated: 'Dane zaktualizowano o {t}'
     },
     Blink: {
       label: 'Migający dwukropek',

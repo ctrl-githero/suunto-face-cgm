@@ -55,6 +55,9 @@
 #define PERSIST_SMART_LIGHT 41
 #define PERSIST_RAISE_SENS 42
 #define PERSIST_SLEEP_PAUSE 43
+// v0.9.28 diagnostics persist slot (see DiagState below)
+#define PERSIST_DIAG 44
+#define DIAG_MAGIC 0xD1A6028u
 
 enum { CELL_STEPS, CELL_HR, CELL_BATT, CELL_TEMP, CELL_DATE, CELL_NONE };
 enum { MID_TIME, MID_STEPS, MID_HR };
@@ -128,6 +131,64 @@ static double wrb_raise_cos(void) {
 static uint32_t wr_cooldown_ms(void) {
   static const uint32_t v[3] = { 3000, 3000, 1500 };  // 3s = v0.9.23 original
   return v[s_raise_sens];
+}
+
+// ---- v0.9.28 diagnostics (counters only; no detection-logic changes) ----
+typedef struct {
+  uint32_t magic;
+  int32_t today_a;        // today's lights via Path A
+  int32_t today_b;        // today's lights via Path B
+  int32_t today_day;      // epoch day of the today counters
+  int32_t sleep_cur;      // lights during the ongoing Health sleep session
+  int32_t sleep_last;     // lights during the last completed sleep session
+  uint32_t pause_start;   // last deep-sleep pause begin (epoch)
+  uint32_t pause_end;     // last deep-sleep pause end (epoch)
+  uint32_t ev_time[8];    // ring, newest at (ev_head-1)
+  uint8_t ev_path[8];     // 0=A, 1=B
+  uint8_t ev_sens[8];     // sensitivity tier at the time
+  uint8_t ev_head;        // next write index
+  uint8_t ev_n;           // valid entries (<=8)
+} DiagState;
+
+static DiagState s_diag;
+static bool s_diag_in_sleep = false;
+
+static void diag_save(void) {
+  persist_write_data(PERSIST_DIAG, &s_diag, sizeof(s_diag));
+}
+
+static void diag_clear(void) {
+  memset(&s_diag, 0, sizeof(s_diag));
+  s_diag.magic = DIAG_MAGIC;
+  diag_save();
+}
+
+static void diag_load(void) {
+  if (persist_read_data(PERSIST_DIAG, &s_diag, sizeof(s_diag)) != (int)sizeof(s_diag) ||
+      s_diag.magic != DIAG_MAGIC) {
+    memset(&s_diag, 0, sizeof(s_diag));
+    s_diag.magic = DIAG_MAGIC;
+  }
+}
+
+// Called ONLY where light_enable_interaction() actually fires. path: 0=A, 1=B.
+static void diag_record_light(int path) {
+  time_t now = time(NULL);
+  int32_t day = (int32_t)(now / 86400);
+  if (day != s_diag.today_day) {
+    s_diag.today_day = day;
+    s_diag.today_a = 0;
+    s_diag.today_b = 0;
+  }
+  if (path == 0) s_diag.today_a++; else s_diag.today_b++;
+  if (s_diag_in_sleep) s_diag.sleep_cur++;
+  int i = s_diag.ev_head;
+  s_diag.ev_time[i] = (uint32_t)now;
+  s_diag.ev_path[i] = (uint8_t)path;
+  s_diag.ev_sens[i] = (uint8_t)s_raise_sens;
+  s_diag.ev_head = (uint8_t)((i + 1) % 8);
+  if (s_diag.ev_n < 8) s_diag.ev_n++;
+  diag_save();
 }
 enum { WX_STYLE_SOLID = 0, WX_STYLE_SWISS = 1, WX_STYLE_COUNT };
 enum { PAGE_DATE, PAGE_WEATHER, PAGE_TREND, PAGE_FIT, PAGE_COUNT };
@@ -2150,6 +2211,7 @@ static void accel_data_handler(AccelData *data, uint32_t num_samples) {
             s_pa_settle = 0;
             if (sample64 > s_last_light_ms + wr_cooldown_ms()) {
               s_last_light_ms = sample64;
+              diag_record_light(0);
               light_enable_interaction();
             }
           }
@@ -2211,6 +2273,7 @@ static void accel_data_handler(AccelData *data, uint32_t num_samples) {
                 // hand held in the air: genuine raise-to-view
                 if (sample64 > s_last_light_ms + wr_cooldown_ms()) {
                   s_last_light_ms = sample64;
+                  diag_record_light(1);
                   light_enable_interaction();
                 }
               } else {
@@ -2292,6 +2355,33 @@ static void apply_tap_settings(void) {
   }
 }
 
+// Reply to a diagnostics request from the settings page: counters + pause
+// window + last-8 ring (events as one cstring "MM-DD HH:mm,path,sens;...").
+static void send_diag(void) {
+  char ev[160];
+  int off = 0;
+  ev[0] = '\0';
+  int n = s_diag.ev_n;
+  for (int k = 0; k < n && off < (int)sizeof(ev) - 24; k++) {
+    int idx = (s_diag.ev_head - 1 - k + 16) % 8;
+    time_t t = (time_t)s_diag.ev_time[idx];
+    struct tm *tmv = localtime(&t);
+    off += snprintf(ev + off, sizeof(ev) - off, "%02d-%02d %02d:%02d,%d,%d;",
+                    tmv->tm_mon + 1, tmv->tm_mday, tmv->tm_hour, tmv->tm_min,
+                    (int)s_diag.ev_path[idx], (int)s_diag.ev_sens[idx]);
+  }
+  DictionaryIterator *iter;
+  if (app_message_outbox_begin(&iter) == APP_MSG_OK) {
+    dict_write_int32(iter, MESSAGE_KEY_DiagTodayA, s_diag.today_a);
+    dict_write_int32(iter, MESSAGE_KEY_DiagTodayB, s_diag.today_b);
+    dict_write_int32(iter, MESSAGE_KEY_DiagSleepLast, s_diag.sleep_last);
+    dict_write_uint32(iter, MESSAGE_KEY_DiagPauseStart, s_diag.pause_start);
+    dict_write_uint32(iter, MESSAGE_KEY_DiagPauseEnd, s_diag.pause_end);
+    dict_write_cstring(iter, MESSAGE_KEY_DiagEvents, ev);
+    app_message_outbox_send();
+  }
+}
+
 static void request_weather(void) {
   DictionaryIterator *iter;
   if (app_message_outbox_begin(&iter) == APP_MSG_OK) {
@@ -2316,10 +2406,27 @@ static void battery_handler(BatteryChargeState state) {
 // resumes the whole accel pipeline through apply_tap_settings(). Resubscribe
 // after wake re-initializes all discriminator state (clean recovery).
 static void update_sleep_pause(void) {
-  bool deep = s_sleep_pause &&
-              (health_service_peek_current_activities() & HealthActivityRestfulSleep);
+  HealthActivityMask act = health_service_peek_current_activities();
+  // diagnostics: sleep-session light counter (any Health sleep activity)
+  bool in_sleep = (act & (HealthActivitySleep | HealthActivityRestfulSleep)) != 0;
+  if (in_sleep && !s_diag_in_sleep) {
+    s_diag.sleep_cur = 0;
+    diag_save();
+  } else if (!in_sleep && s_diag_in_sleep) {
+    s_diag.sleep_last = s_diag.sleep_cur;
+    diag_save();
+  }
+  s_diag_in_sleep = in_sleep;
+  bool deep = s_sleep_pause && (act & HealthActivityRestfulSleep);
   if (deep != s_in_deep_sleep) {
     s_in_deep_sleep = deep;
+    // diagnostics: record the deep-sleep pause window
+    if (deep) {
+      s_diag.pause_start = (uint32_t)time(NULL);
+    } else {
+      s_diag.pause_end = (uint32_t)time(NULL);
+    }
+    diag_save();
     apply_tap_settings();
   }
 }
@@ -2469,6 +2576,13 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     s_sleep_pause = tuple_int(tp, s_sleep_pause) ? true : false;
     persist_write_int(PERSIST_SLEEP_PAUSE, s_sleep_pause);
     update_sleep_pause();
+  }
+  if (dict_find(iter, MESSAGE_KEY_DiagClear)) {
+    diag_clear();
+    send_diag();
+  }
+  if (dict_find(iter, MESSAGE_KEY_DiagRequest)) {
+    send_diag();
   }
   if ((tp = dict_find(iter, MESSAGE_KEY_ShowAlarm))) {
     int v = tuple_int(tp, s_show_alarm);
@@ -2727,6 +2841,7 @@ static void init(void) {
   load_persist_int(PERSIST_SMART_LIGHT, &s_smart_light, 0, 1, 1);
   load_persist_int(PERSIST_RAISE_SENS, &s_raise_sens, 0, 2, 0);
   load_persist_int(PERSIST_SLEEP_PAUSE, (int *)&s_sleep_pause, 0, 1, 1);
+  diag_load();
   load_persist_int(PERSIST_SHOW_ALARM, &s_show_alarm, 0, 1, 0);
   load_persist_int(PERSIST_COLOR_ACCENTS, &s_color_accents, 0, 1, 0);
   load_persist_int(PERSIST_INTRO_ANIM, &s_intro_anim, INTRO_ANIM_OFF, INTRO_ANIM_COUNT - 1, INTRO_ANIM_DOTBYDOT);
