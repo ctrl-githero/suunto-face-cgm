@@ -54,6 +54,7 @@
 #define PERSIST_SHOW_AMPM 40
 #define PERSIST_SMART_LIGHT 41
 #define PERSIST_RAISE_SENS 42
+#define PERSIST_SLEEP_PAUSE 43
 
 enum { CELL_STEPS, CELL_HR, CELL_BATT, CELL_TEMP, CELL_DATE, CELL_NONE };
 enum { MID_TIME, MID_STEPS, MID_HR };
@@ -91,9 +92,19 @@ enum { TAP_OFF, TAP_SINGLE };
 #define WRA_VIEW_Z_MAX        -580
 #define WRA_SETTLE_DEV         200
 #define WRB_STILL_JERK_MG      150
-#define WRB_BASE_STILL_SAMPLES  15   // 300ms still -> baseline valid
+// v0.9.27 (credit: Raise to Wake, MIT) — baseline refresh: re-anchor the
+// resting reference after a short STILL WINDOW (8 samples, total L1 drift
+// <=40mg), outside the viewing pose only, never during rotation. This is a
+// window+drift-cap criterion, NOT an EMA follower (the v0.9.24 failure mode).
+#define WRB_REFILL_SAMPLES       8
+#define WRB_REFILL_DRIFT_MG     40
 #define WRB_RAISE_WINDOW_MS   2000
 #define WRB_SETTLE_JERK_MG     200
+// v0.9.27 (credit: Raise to Wake, MIT) — hand-tremor check: a hand held in
+// the air micro-trembles; a palm resting face-up on the bed is dead still.
+// Over a ~0.44s settle window, second-difference RMS >=25mg = held in air.
+#define WRB_TREMOR_SAMPLES      22   // ~0.44s at 50Hz
+#define WRB_TREMOR_RMS_MG       25
 
 // v0.9.26: sensitivity levels (0 Conservative / 1 Normal / 2 Aggressive).
 // Conservative = Path A ONLY, exactly the v0.9.23 absolute-pose machine
@@ -101,16 +112,17 @@ enum { TAP_OFF, TAP_SINGLE };
 // Normal = v0.9.25 dual-path values. Aggressive = relaxed dual-path.
 // More aggressive = more responsive, more false lights.
 static int s_raise_sens = 0;
+// v0.9.27 deep-sleep pause: while Pebble Health reports restful (deep) sleep,
+// the accel pipeline is fully unsubscribed (no raise-light, no tap switching),
+// saving battery and preventing roll-over false lights. Restored on wake.
+static bool s_sleep_pause = true;
+static bool s_in_deep_sleep = false;
 static int wra_settle_samples(void) {
   static const int v[3] = { 6, 6, 4 };       // 120 / 120 / 80 ms
   return v[s_raise_sens];
 }
 static double wrb_raise_cos(void) {
   static const double v[3] = { 0.866, 0.866, 0.927 };  // (B off) / 30 / 22 deg
-  return v[s_raise_sens];
-}
-static int wrb_settle_samples(void) {
-  static const int v[3] = { 5, 5, 3 };       // (B off) / 100 / 60 ms
   return v[s_raise_sens];
 }
 static uint32_t wr_cooldown_ms(void) {
@@ -222,14 +234,20 @@ static int s_smart_light = 0;
 static bool s_pa_armed = false;
 static int s_pa_settle = 0;
 static int16_t s_pa_rx = 0, s_pa_ry = 0, s_pa_rz = 0;
-// Path B: relative rotation vs frozen stillness baseline
+// Path B: relative rotation vs a still-window-refreshed resting baseline
 static bool s_rb_valid = false;
 static int32_t s_rb_bx = 0, s_rb_by = 0, s_rb_bz = 0;
 static int s_rb_still = 0;
+static int16_t s_rb_wx = 0, s_rb_wy = 0, s_rb_wz = 0;   // still-window anchor
 static bool s_rb_active = false;
 static uint64_t s_rb_start_ms = 0;
 static int s_rb_settle = 0;
 static uint64_t s_last_light_ms = 0;
+// hand-tremor ring: L1 second difference per sample, 0.44s window
+static int32_t s_d2_ring[WRB_TREMOR_SAMPLES];
+static int s_d2_idx = 0;
+static int s_d2_count = 0;
+static int64_t s_d2_sumsq = 0;
 
 // v0.9.22 bezel-tap discriminator state
 static int16_t s_bh_x[BEZEL_HIST_LEN];
@@ -2100,6 +2118,18 @@ static void accel_data_handler(AccelData *data, uint32_t num_samples) {
       int jz = abs((int)z - (int)s_prev_z);
       int wj = jx + jy + jz;
 
+      // hand-tremor ring update (L1 second difference per sample)
+      if (s_accel_has_prev2) {
+        int d2 = abs((int)x - 2 * (int)s_prev_x + (int)s_prev2_x) +
+                 abs((int)y - 2 * (int)s_prev_y + (int)s_prev2_y) +
+                 abs((int)z - 2 * (int)s_prev_z + (int)s_prev2_z);
+        int32_t old = s_d2_ring[s_d2_idx];
+        s_d2_sumsq += (int32_t)d2 * d2 - old * old;
+        s_d2_ring[s_d2_idx] = d2;
+        s_d2_idx = (s_d2_idx + 1) % WRB_TREMOR_SAMPLES;
+        if (s_d2_count < WRB_TREMOR_SAMPLES) s_d2_count++;
+      }
+
       // ---- Path A: absolute pose machine (垂臂 -> 观看 -> 停稳) ----
       if (z >= WRA_AWAY_Z_MIN) {
         s_pa_armed = true;
@@ -2126,24 +2156,30 @@ static void accel_data_handler(AccelData *data, uint32_t num_samples) {
         }
       }
 
-      // ---- Path B: relative rotation vs frozen stillness baseline ----
+      // ---- Path B: relative rotation vs still-window-refreshed baseline ----
       // Disabled entirely in Conservative mode (that mode is byte-for-byte
       // the v0.9.23 pose machine; lying down intentionally stays dark).
       if (s_raise_sens == 0) {
         // conservative: Path B off
       } else if (!s_rb_active) {
         if (wj <= WRB_STILL_JERK_MG) {
-          s_rb_still++;
-          if (s_rb_still >= WRB_BASE_STILL_SAMPLES) {
-            if (!s_rb_valid) {
-              s_rb_bx = x; s_rb_by = y; s_rb_bz = z;
-              s_rb_valid = true;
+          if (z > WRA_VIEW_Z_MAX) {
+            // outside viewing pose: still-window re-anchor (RTW-style).
+            // A raise breaks the window and freezes the baseline below.
+            if (s_rb_still == 0) { s_rb_wx = x; s_rb_wy = y; s_rb_wz = z; }
+            int wdrift = abs((int)x - (int)s_rb_wx) +
+                         abs((int)y - (int)s_rb_wy) +
+                         abs((int)z - (int)s_rb_wz);
+            if (wdrift <= WRB_REFILL_DRIFT_MG) {
+              if (++s_rb_still >= WRB_REFILL_SAMPLES) {
+                s_rb_bx = x; s_rb_by = y; s_rb_bz = z;
+                s_rb_valid = true;
+              }
             } else {
-              // EMA follows the resting pose while the wrist is still
-              s_rb_bx = (s_rb_bx * 7 + x) / 8;
-              s_rb_by = (s_rb_by * 7 + y) / 8;
-              s_rb_bz = (s_rb_bz * 7 + z) / 8;
+              s_rb_still = 0;                    // drifted: restart window
             }
+          } else {
+            s_rb_still = 0;                      // viewing pose: never re-anchor
           }
         } else {
           s_rb_still = 0;
@@ -2156,21 +2192,32 @@ static void accel_data_handler(AccelData *data, uint32_t num_samples) {
         }
       } else {
         if (sample64 > s_rb_start_ms + WRB_RAISE_WINDOW_MS) {
-          // window expired: rebuild baseline at the new pose
+          // window expired: baseline stays; re-anchors on next still window
           s_rb_active = false;
-          s_rb_valid = false;
           s_rb_still = 0;
           s_rb_settle = 0;
         } else if (vec_cos_angle(s_rb_bx, s_rb_by, s_rb_bz, x, y, z) <= wrb_raise_cos()) {
           if (wj <= WRB_SETTLE_JERK_MG) {
-            if (++s_rb_settle >= wrb_settle_samples()) {
+            if (++s_rb_settle >= WRB_TREMOR_SAMPLES &&
+                s_d2_count >= WRB_TREMOR_SAMPLES) {
+              // ~0.44s settled at the new pose: hand-tremor check (RTW-style)
+              bool held = s_d2_sumsq >= (int64_t)WRB_TREMOR_SAMPLES *
+                                        WRB_TREMOR_RMS_MG * WRB_TREMOR_RMS_MG;
+              int32_t nx = x, ny = y, nz = z;
               s_rb_active = false;
-              s_rb_valid = false;
               s_rb_still = 0;
               s_rb_settle = 0;
-              if (sample64 > s_last_light_ms + wr_cooldown_ms()) {
-                s_last_light_ms = sample64;
-                light_enable_interaction();
+              if (held) {
+                // hand held in the air: genuine raise-to-view
+                if (sample64 > s_last_light_ms + wr_cooldown_ms()) {
+                  s_last_light_ms = sample64;
+                  light_enable_interaction();
+                }
+              } else {
+                // palm resting face-up on the bed: too still to be held.
+                // Adopt it as the new resting baseline; do NOT light.
+                s_rb_bx = nx; s_rb_by = ny; s_rb_bz = nz;
+                s_rb_valid = true;
               }
             }
           } else {
@@ -2208,7 +2255,7 @@ static void tap_handler(AccelAxisType axis, int32_t direction) {
 
 static void apply_tap_settings(void) {
   s_has_tap = false;
-  bool want_data = (s_tap_mode != TAP_OFF) || s_smart_light;
+  bool want_data = ((s_tap_mode != TAP_OFF) || s_smart_light) && !s_in_deep_sleep;
   if (!want_data) {
     if (s_tap_subscribed) {
       accel_tap_service_unsubscribe();
@@ -2228,6 +2275,9 @@ static void apply_tap_settings(void) {
     s_rb_active = false;
     s_rb_still = 0;
     s_rb_settle = 0;
+    s_d2_idx = 0;
+    s_d2_count = 0;
+    s_d2_sumsq = 0;
     accel_service_set_sampling_rate(ACCEL_SAMPLING_50HZ);
     accel_data_service_subscribe(BEZEL_ACCEL_BATCH_SIZE, accel_data_handler);
     s_tap_subscribed = true;
@@ -2262,7 +2312,22 @@ static void battery_handler(BatteryChargeState state) {
   layer_mark_dirty(s_canvas);
 }
 
+// Re-peek Pebble Health's current activities: enter/leave deep sleep pauses /
+// resumes the whole accel pipeline through apply_tap_settings(). Resubscribe
+// after wake re-initializes all discriminator state (clean recovery).
+static void update_sleep_pause(void) {
+  bool deep = s_sleep_pause &&
+              (health_service_peek_current_activities() & HealthActivityRestfulSleep);
+  if (deep != s_in_deep_sleep) {
+    s_in_deep_sleep = deep;
+    apply_tap_settings();
+  }
+}
+
 static void health_handler(HealthEventType event, void *context) {
+  if (event == HealthEventSleepUpdate || event == HealthEventSignificantUpdate) {
+    update_sleep_pause();
+  }
   if (event == HealthEventHRVUpdate || event == HealthEventHeartRateUpdate) {
     if (s_canvas) layer_mark_dirty(s_canvas);
   }
@@ -2399,6 +2464,11 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     if (v > 2) v = 2;
     s_raise_sens = v;
     persist_write_int(PERSIST_RAISE_SENS, s_raise_sens);
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_SleepPause))) {
+    s_sleep_pause = tuple_int(tp, s_sleep_pause) ? true : false;
+    persist_write_int(PERSIST_SLEEP_PAUSE, s_sleep_pause);
+    update_sleep_pause();
   }
   if ((tp = dict_find(iter, MESSAGE_KEY_ShowAlarm))) {
     int v = tuple_int(tp, s_show_alarm);
@@ -2656,6 +2726,7 @@ static void init(void) {
   // (load_persist_int only falls back to the default when the key is absent).
   load_persist_int(PERSIST_SMART_LIGHT, &s_smart_light, 0, 1, 1);
   load_persist_int(PERSIST_RAISE_SENS, &s_raise_sens, 0, 2, 0);
+  load_persist_int(PERSIST_SLEEP_PAUSE, (int *)&s_sleep_pause, 0, 1, 1);
   load_persist_int(PERSIST_SHOW_ALARM, &s_show_alarm, 0, 1, 0);
   load_persist_int(PERSIST_COLOR_ACCENTS, &s_color_accents, 0, 1, 0);
   load_persist_int(PERSIST_INTRO_ANIM, &s_intro_anim, INTRO_ANIM_OFF, INTRO_ANIM_COUNT - 1, INTRO_ANIM_DOTBYDOT);
@@ -2748,6 +2819,9 @@ static void init(void) {
     s_health_subscribed = true;
     health_service_set_hrv_sample_period(60);
   }
+  // Initial deep-sleep peek BEFORE the first accel subscription: launching
+  // (or returning to the face) during deep sleep must start paused.
+  update_sleep_pause();
   apply_tap_settings();
   if (s_bmode == BMODE_ROTATE && s_active_n > 1) {
     s_rot_timer = app_timer_register(rotate_interval_ms(), rotate_callback, NULL);

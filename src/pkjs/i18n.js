@@ -28,6 +28,7 @@ function makeLocale(cfg) {
     ShowAmPm: cfg.ShowAmPm,
     SmartRaiseLight: cfg.SmartRaiseLight,
     RaiseSensitivity: cfg.RaiseSensitivity,
+    SleepPause: cfg.SleepPause,
     Blink: cfg.Blink,
     Top1: tops.Top1,
     Top2: tops.Top2,
@@ -114,6 +115,10 @@ var I18N = {
       label: '亮屏灵敏度',
       options: ['保守', '正常', '激进'],
       description: '越激进越跟手，误亮越多'
+    },
+    SleepPause: {
+      label: '深睡暂停',
+      description: 'Pebble Health 判定深睡时停止抬腕采样，省电且不被翻身误亮；默认开启'
     },
     Blink: {
       label: '冒号闪烁',
@@ -222,6 +227,10 @@ var I18N = {
       options: ['保守', '正常', '激進'],
       description: '越激進越跟手，誤亮越多'
     },
+    SleepPause: {
+      label: '深睡暫停',
+      description: 'Pebble Health 判定深睡時停止抬腕採樣，省電且不被翻身誤亮；預設開啟'
+    },
     Blink: {
       label: '冒號閃爍',
       description: '開啟後螢幕每秒更新一次，耗電明顯增加'
@@ -328,6 +337,10 @@ var I18N = {
       label: 'Raise Sensitivity',
       options: ['Conservative', 'Normal', 'Aggressive'],
       description: 'More aggressive = more responsive, more false lights'
+    },
+    SleepPause: {
+      label: 'Pause in deep sleep',
+      description: 'Stops raise detection while Pebble Health reports deep sleep — saves battery and prevents roll-over false lights; on by default'
     },
     Blink: {
       label: 'Blinking Colon',
@@ -436,6 +449,10 @@ var I18N = {
       options: ['控えめ', '標準', '積極'],
       description: '積極ほど反応が速いが誤点灯も増えます'
     },
+    SleepPause: {
+      label: '深睡眠で一時停止',
+      description: 'Pebble Health が深睡眠を検出している間は検知を停止。節電し、寝返りの誤点灯を防ぎます；初期値はオン'
+    },
     Blink: {
       label: 'コロンの点滅',
       description: 'オンにすると毎秒画面を更新するため、バッテリー消費が大幅に増えます。'
@@ -542,6 +559,10 @@ var I18N = {
       label: '라이트 민감도',
       options: ['보수적', '보통', '적극적'],
       description: '적극적일수록 반응이 빠르지만 오점등도 늘어납니다'
+    },
+    SleepPause: {
+      label: '깊은 수면 시 일시중지',
+      description: 'Pebble Health가 깊은 수면으로 판단하는 동안 감지를 중지합니다. 배터리 절약 및 뒤척임 오작동 방지; 기본값 켜짐'
     },
     Blink: {
       label: '콜론 깜박임',
@@ -650,6 +671,10 @@ var I18N = {
       options: ['Konservativ', 'Normal', 'Aggressiv'],
       description: 'Aggressiver = reaktionsschneller, aber mehr Fehlauslösungen'
     },
+    SleepPause: {
+      label: 'Pause im Tiefschlaf',
+      description: 'Stoppt die Erkennung, solange Pebble Health Tiefschlaf meldet — spart Akku und verhindert Fehlauslösungen durch Umdrehen; standardmäßig an'
+    },
     Blink: {
       label: 'Blinkender Doppelpunkt',
       description: 'Aktualisiert das Display jede Sekunde — erhöht den Akkuverbrauch spürbar.'
@@ -756,6 +781,10 @@ var I18N = {
       label: 'Sensibilité d\'éclairage',
       options: ['Prudente', 'Normale', 'Agressive'],
       description: 'Plus agressif = plus réactif, mais plus d\'allumages intempestifs'
+    },
+    SleepPause: {
+      label: 'Pause en sommeil profond',
+      description: 'Suspend la détection pendant le sommeil profond signalé par Pebble Health — économise la batterie et évite les allumages dus aux mouvements nocturnes ; activé par défaut'
     },
     Blink: {
       label: 'Deux-points clignotants',
@@ -864,6 +893,10 @@ var I18N = {
       options: ['Conservador', 'Normal', 'Agresivo'],
       description: 'Más agresivo = más rápido, pero más encendidos falsos'
     },
+    SleepPause: {
+      label: 'Pausa en sueño profundo',
+      description: 'Detiene la detección mientras Pebble Health indica sueño profundo: ahorra batería y evita encendidos por vueltas en la cama; activado por defecto'
+    },
     Blink: {
       label: 'Dos puntos parpadeantes',
       description: 'Actualiza la pantalla cada segundo; aumenta notablemente el consumo de batería.'
@@ -970,6 +1003,10 @@ var I18N = {
       label: 'Sensibilità della luce',
       options: ['Prudente', 'Normale', 'Aggressiva'],
       description: 'Più aggressiva = più reattiva, ma più accensioni involontarie'
+    },
+    SleepPause: {
+      label: 'Pausa nel sonno profondo',
+      description: 'Sospende il rilevamento mentre Pebble Health segnala sonno profondo — risparmia batteria ed evita accensioni involontarie nel sonno; attivata di default'
     },
     Blink: {
       label: 'Due punti lampeggianti',
@@ -1078,6 +1115,10 @@ var I18N = {
       options: ['Conservador', 'Normal', 'Agressivo'],
       description: 'Mais agressivo = mais reativo, mas mais ativações falsas'
     },
+    SleepPause: {
+      label: 'Pausa em sono profundo',
+      description: 'Suspende a deteção enquanto o Pebble Health indica sono profundo — poupa bateria e evita ativações ao virar-se na cama; ativado por defeito'
+    },
     Blink: {
       label: 'Dois-pontos piscando',
       description: 'Atualiza a tela a cada segundo — aumenta visivelmente o consumo de bateria.'
@@ -1184,6 +1225,10 @@ var I18N = {
       label: 'Lichtgevoeligheid',
       options: ['Conservatief', 'Normaal', 'Aggressief'],
       description: 'Aggressiever = sneller, maar meer valse activeringen'
+    },
+    SleepPause: {
+      label: 'Pauze bij diepe slaap',
+      description: 'Stopt de detectie zolang Pebble Health diepe slaap meldt — bespaart batterij en voorkomt vals licht bij omdraaien; standaard aan'
     },
     Blink: {
       label: 'Knipperende dubbele punt',
@@ -1292,6 +1337,10 @@ var I18N = {
       options: ['Консервативная', 'Обычная', 'Агрессивная'],
       description: 'Агрессивнее = быстрее срабатывает, но больше ложных включений'
     },
+    SleepPause: {
+      label: 'Пауза в глубоком сне',
+      description: 'Приостанавливает распознавание, пока Pebble Health сообщает о глубоком сне — экономит заряд и исключает ложные включения при ворочании; по умолчанию включено'
+    },
     Blink: {
       label: 'Мигающее двоеточие',
       description: 'Обновляет экран каждую секунду — заметно увеличивает расход батареи.'
@@ -1399,6 +1448,10 @@ var I18N = {
       options: ['Rauhallinen', 'Normaali', 'Aggressiivinen'],
       description: 'Aggressiivisempi = herkempi, mutta enemmän vääriä syttymisiä'
     },
+    SleepPause: {
+      label: 'Tauko syvässä unessa',
+      description: 'Pysäyttää tunnistuksen, kun Pebble Health ilmoittaa syvää unta — säästää akkua ja estää vääriä syttymisiä kääntyillessä; oletuksena päällä'
+    },
     Blink: {
       label: 'Vilkkuva kaksoispiste',
       description: 'Päivittää näytön joka sekunti — lisää akun kulutusta huomattavasti.'
@@ -1505,6 +1558,10 @@ var I18N = {
       label: 'Czułość podświetlenia',
       options: ['Konserwatywna', 'Normalna', 'Agresywna'],
       description: 'Agresywniejsza = szybsza reakcja, ale więcej przypadkowych włączeń'
+    },
+    SleepPause: {
+      label: 'Pauza w głębokim śnie',
+      description: 'Wstrzymuje wykrywanie, gdy Pebble Health zgłasza głęboki sen — oszczędza baterię i zapobiega przypadkowym włączeniom przy obracaniu się; domyślnie włączone'
     },
     Blink: {
       label: 'Migający dwukropek',

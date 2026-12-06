@@ -118,6 +118,13 @@ var clayConfig = [
       },
       {
         type: 'toggle',
+        messageKey: 'SleepPause',
+        defaultValue: true,
+        label: '深睡暂停',
+        description: 'Pebble Health 判定深睡时停止抬腕采样，省电且不被翻身误亮；默认开启'
+      },
+      {
+        type: 'toggle',
         messageKey: 'Blink',
         defaultValue: false,
         label: '冒号闪烁',
