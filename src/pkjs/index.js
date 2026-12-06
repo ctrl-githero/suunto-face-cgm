@@ -90,6 +90,33 @@ var clayConfig = [
         description: '用波形判别区分真抬腕看表与日常乱晃，只有真抬腕才点背光；默认关闭'
       },
       {
+        type: 'select',
+        messageKey: 'RaiseSensitivity',
+        defaultValue: '1',
+        label: '亮屏灵敏度',
+        options: [
+          { label: '保守', value: '0' },
+          { label: '正常', value: '1' },
+          { label: '激进', value: '2' }
+        ],
+        description: '越激进越跟手，误亮越多'
+      },
+      {
+        type: 'text',
+        id: 'RaiseSensInfo0',
+        defaultValue: '保守：适合站立和坐着时使用；躺着不会亮，几乎不误亮。'
+      },
+      {
+        type: 'text',
+        id: 'RaiseSensInfo1',
+        defaultValue: '正常：站、坐、躺都能亮，灵敏和误亮之间取平衡。'
+      },
+      {
+        type: 'text',
+        id: 'RaiseSensInfo2',
+        defaultValue: '激进：最跟手，轻微抬腕就亮；但走路摆臂等动作也更容易误亮。'
+      },
+      {
         type: 'toggle',
         messageKey: 'Blink',
         defaultValue: false,
@@ -421,6 +448,12 @@ function customClayFn() {
     var submit = clayConfig.getItemById('Submit');
     var submitText = pick(dict.submit, en.submit);
     if (submit && submitText) { submit.set(submitText); }
+    // Per-level Raise Sensitivity explanation lines (localized by id)
+    for (var ri = 0; ri < 3; ri++) {
+      var rItem = clayConfig.getItemById('RaiseSensInfo' + ri);
+      var rText = pick(dict['raiseSensInfo' + ri], en['raiseSensInfo' + ri]);
+      if (rItem && rText) { rItem.set(rText); }
+    }
 
     var enSecs = en.sections || {};
     var dSecs = dict.sections || {};

@@ -16,6 +16,9 @@ function makeLocale(cfg) {
   return {
     heading: cfg.heading,
     submit: cfg.submit,
+    raiseSensInfo0: cfg.raiseSensInfo0,
+    raiseSensInfo1: cfg.raiseSensInfo1,
+    raiseSensInfo2: cfg.raiseSensInfo2,
     sections: cfg.sections,
     Lang: cfg.Lang,
     Style: cfg.Style,
@@ -24,6 +27,7 @@ function makeLocale(cfg) {
     TimeFmt: cfg.TimeFmt,
     ShowAmPm: cfg.ShowAmPm,
     SmartRaiseLight: cfg.SmartRaiseLight,
+    RaiseSensitivity: cfg.RaiseSensitivity,
     Blink: cfg.Blink,
     Top1: tops.Top1,
     Top2: tops.Top2,
@@ -66,6 +70,9 @@ var I18N = {
   zh: makeLocale({
     heading: '颂拓 Core Like 表盘设置',
     submit: '保存',
+    raiseSensInfo0: '保守：适合站立和坐着时使用；躺着不会亮，几乎不误亮。',
+    raiseSensInfo1: '正常：站、坐、躺都能亮，灵敏和误亮之间取平衡。',
+    raiseSensInfo2: '激进：最跟手，轻微抬腕就亮；但走路摆臂等动作也更容易误亮。',
     sections: {
       SecAppearance: '外观',
       SecTopMid: '顶栏与主显示',
@@ -102,6 +109,11 @@ var I18N = {
     SmartRaiseLight: {
       label: '智能抬腕亮屏',
       description: '仅当检测到真正抬腕看表时点亮背光（波形判别区分乱晃）；默认关闭'
+    },
+    RaiseSensitivity: {
+      label: '亮屏灵敏度',
+      options: ['保守', '正常', '激进'],
+      description: '越激进越跟手，误亮越多'
     },
     Blink: {
       label: '冒号闪烁',
@@ -165,6 +177,9 @@ var I18N = {
   'zh-TW': makeLocale({
     heading: 'Suunto Core Like 錶面設定',
     submit: '儲存',
+    raiseSensInfo0: '保守：適合站立與坐著時使用；躺著不會亮，幾乎不誤亮。',
+    raiseSensInfo1: '正常：站、坐、躺都能亮，靈敏與誤亮之間取平衡。',
+    raiseSensInfo2: '激進：最跟手，輕微抬腕就亮；但走路擺臂等動作也更容易誤亮。',
     sections: {
       SecAppearance: '外觀',
       SecTopMid: '頂欄與主顯示',
@@ -201,6 +216,11 @@ var I18N = {
     SmartRaiseLight: {
       label: '智慧抬腕亮屏',
       description: '僅在偵測到真正抬腕看錶時點亮背光（波形判別區分亂晃）；預設關閉'
+    },
+    RaiseSensitivity: {
+      label: '亮屏靈敏度',
+      options: ['保守', '正常', '激進'],
+      description: '越激進越跟手，誤亮越多'
     },
     Blink: {
       label: '冒號閃爍',
@@ -264,6 +284,9 @@ var I18N = {
   en: makeLocale({
     heading: 'Suunto Core Like Settings',
     submit: 'Save',
+    raiseSensInfo0: 'Conservative: best for standing and sitting; will not light when lying down, and almost never false-lights.',
+    raiseSensInfo1: 'Normal: works standing, sitting, and lying down — a balance of responsiveness and false-light control.',
+    raiseSensInfo2: 'Aggressive: lights on the slightest raise; arm swings and similar motion may also false-light it.',
     sections: {
       SecAppearance: 'Appearance',
       SecTopMid: 'Top Bar & Main Display',
@@ -300,6 +323,11 @@ var I18N = {
     SmartRaiseLight: {
       label: 'Smart Raise Light',
       description: 'Lights the backlight only on a true wrist-raise-to-view (waveform-verified); off by default'
+    },
+    RaiseSensitivity: {
+      label: 'Raise Sensitivity',
+      options: ['Conservative', 'Normal', 'Aggressive'],
+      description: 'More aggressive = more responsive, more false lights'
     },
     Blink: {
       label: 'Blinking Colon',
@@ -363,6 +391,9 @@ var I18N = {
   ja: makeLocale({
     heading: 'Suunto Core Like 設定',
     submit: '保存',
+    raiseSensInfo0: '控えめ：立ち・座り姿勢向け。寝た姿勢では点灯せず、誤点灯もほぼありません。',
+    raiseSensInfo1: '標準：立ち・座り・寝た姿勢すべてで点灯。反応と誤点灯抑制のバランス型。',
+    raiseSensInfo2: '積極：わずかな腕上げでも点灯。腕の振りなどでも誤点灯しやすくなります。',
     sections: {
       SecAppearance: '外観',
       SecTopMid: '上部バー・メイン表示',
@@ -399,6 +430,11 @@ var I18N = {
     SmartRaiseLight: {
       label: 'スマート手首上げライト',
       description: '本当に腕を上げて見た時だけバックライトを点灯（波形判別で誤動作を防止）；初期値はオフ'
+    },
+    RaiseSensitivity: {
+      label: 'ライト感度',
+      options: ['控えめ', '標準', '積極'],
+      description: '積極ほど反応が速いが誤点灯も増えます'
     },
     Blink: {
       label: 'コロンの点滅',
@@ -462,6 +498,9 @@ var I18N = {
   ko: makeLocale({
     heading: 'Suunto Core Like 설정',
     submit: '저장',
+    raiseSensInfo0: '보수적: 서 있거나 앉아 있을 때 적합. 누운 자세에서는 켜지지 않고 오작동도 거의 없음.',
+    raiseSensInfo1: '보통: 서서/앉아서/누워서 모두 작동. 반응성과 오점등 억제의 균형.',
+    raiseSensInfo2: '적극적: 살짝만 들어도 켜짐. 걸을 때 팔 흔들림 등에서도 켜질 수 있음.',
     sections: {
       SecAppearance: '외관',
       SecTopMid: '상단 바 및 메인 표시',
@@ -498,6 +537,11 @@ var I18N = {
     SmartRaiseLight: {
       label: '스마트 손목 들기 라이트',
       description: '진짜로 손목을 들어 볼 때만 백라이트를 켭니다(파형 판별로 오작동 방지); 기본값 꺼짐'
+    },
+    RaiseSensitivity: {
+      label: '라이트 민감도',
+      options: ['보수적', '보통', '적극적'],
+      description: '적극적일수록 반응이 빠르지만 오점등도 늘어납니다'
     },
     Blink: {
       label: '콜론 깜박임',
@@ -561,6 +605,9 @@ var I18N = {
   de: makeLocale({
     heading: 'Suunto Core Like Einstellungen',
     submit: 'Speichern',
+    raiseSensInfo0: 'Konservativ: ideal im Stehen und Sitzen; leuchtet im Liegen nicht, kaum Fehlauslösungen.',
+    raiseSensInfo1: 'Normal: funktioniert im Stehen, Sitzen und Liegen — ausgewogen zwischen Reaktion und Fehlauslösungen.',
+    raiseSensInfo2: 'Aggressiv: leuchtet bei kleinster Handhebung; Armbewegungen können es ebenfalls auslösen.',
     sections: {
       SecAppearance: 'Darstellung',
       SecTopMid: 'Obere Leiste & Hauptanzeige',
@@ -597,6 +644,11 @@ var I18N = {
     SmartRaiseLight: {
       label: 'Smart Raise Light',
       description: 'Aktiviert die Hintergrundbeleuchtung nur bei echter Handgelenkhebung (wellenformgeprüft); standardmäßig aus'
+    },
+    RaiseSensitivity: {
+      label: 'Licht-Empfindlichkeit',
+      options: ['Konservativ', 'Normal', 'Aggressiv'],
+      description: 'Aggressiver = reaktionsschneller, aber mehr Fehlauslösungen'
     },
     Blink: {
       label: 'Blinkender Doppelpunkt',
@@ -660,6 +712,9 @@ var I18N = {
   fr: makeLocale({
     heading: 'Paramètres Suunto Core Like',
     submit: 'Enregistrer',
+    raiseSensInfo0: 'Prudente : idéale debout et assis ; ne s\'allume pas allongé, quasi aucun déclenchement intempestif.',
+    raiseSensInfo1: 'Normale : fonctionne debout, assis et allongé — équilibre entre réactivité et faux déclenchements.',
+    raiseSensInfo2: 'Agressive : s\'allume au moindre lever de poignet ; les mouvements de bras peuvent aussi la déclencher.',
     sections: {
       SecAppearance: 'Apparence',
       SecTopMid: 'Barre supérieure & Affichage principal',
@@ -696,6 +751,11 @@ var I18N = {
     SmartRaiseLight: {
       label: 'Éclairage intelligent au poignet',
       description: 'N\'allume le rétroéclairage que lors d\'un vrai geste de consultation (vérifié par forme d\'onde) ; désactivé par défaut'
+    },
+    RaiseSensitivity: {
+      label: 'Sensibilité d\'éclairage',
+      options: ['Prudente', 'Normale', 'Agressive'],
+      description: 'Plus agressif = plus réactif, mais plus d\'allumages intempestifs'
     },
     Blink: {
       label: 'Deux-points clignotants',
@@ -759,6 +819,9 @@ var I18N = {
   es: makeLocale({
     heading: 'Ajustes de Suunto Core Like',
     submit: 'Guardar',
+    raiseSensInfo0: 'Conservador: ideal de pie y sentado; no se enciende tumbado y casi nunca por error.',
+    raiseSensInfo1: 'Normal: funciona de pie, sentado y tumbado — equilibrio entre respuesta y falsos encendidos.',
+    raiseSensInfo2: 'Agresivo: se enciende con el menor gesto; movimientos como caminar también pueden activarlo.',
     sections: {
       SecAppearance: 'Apariencia',
       SecTopMid: 'Barra superior y pantalla principal',
@@ -795,6 +858,11 @@ var I18N = {
     SmartRaiseLight: {
       label: 'Luz inteligente al girar la muñeca',
       description: 'Enciende la luz solo al levantar la muñeca de verdad (verificado por forma de onda); desactivado por defecto'
+    },
+    RaiseSensitivity: {
+      label: 'Sensibilidad de la luz',
+      options: ['Conservador', 'Normal', 'Agresivo'],
+      description: 'Más agresivo = más rápido, pero más encendidos falsos'
     },
     Blink: {
       label: 'Dos puntos parpadeantes',
@@ -858,6 +926,9 @@ var I18N = {
   it: makeLocale({
     heading: 'Impostazioni Suunto Core Like',
     submit: 'Salva',
+    raiseSensInfo0: 'Prudente: ideale in piedi e da seduti; non si accende da sdraiati, quasi mai per errore.',
+    raiseSensInfo1: 'Normale: funziona in piedi, seduti e sdraiati — equilibrio tra reattività e accensioni involontarie.',
+    raiseSensInfo2: 'Aggressiva: si accende al minimo sollevamento; i movimenti del braccio possono attivarla.',
     sections: {
       SecAppearance: 'Aspetto',
       SecTopMid: 'Barra superiore e display principale',
@@ -894,6 +965,11 @@ var I18N = {
     SmartRaiseLight: {
       label: 'Luce intelligente al polso',
       description: 'Accende la retroilluminazione solo quando alzi davvero il polso per guardare (verifica a forma d\'onda); disattivata di default'
+    },
+    RaiseSensitivity: {
+      label: 'Sensibilità della luce',
+      options: ['Prudente', 'Normale', 'Aggressiva'],
+      description: 'Più aggressiva = più reattiva, ma più accensioni involontarie'
     },
     Blink: {
       label: 'Due punti lampeggianti',
@@ -957,6 +1033,9 @@ var I18N = {
   pt: makeLocale({
     heading: 'Configurações Suunto Core Like',
     submit: 'Salvar',
+    raiseSensInfo0: 'Conservador: ideal em pé e sentado; não acende deitado, quase nunca por engano.',
+    raiseSensInfo1: 'Normal: funciona em pé, sentado e deitado — equilíbrio entre resposta e ativações falsas.',
+    raiseSensInfo2: 'Agressivo: acende ao menor levantar do pulso; balançar o braço também pode ativá-lo.',
     sections: {
       SecAppearance: 'Aparência',
       SecTopMid: 'Barra superior e tela principal',
@@ -993,6 +1072,11 @@ var I18N = {
     SmartRaiseLight: {
       label: 'Luz inteligente ao levantar o pulso',
       description: 'Acende a luz de fundo apenas num verdadeiro gesto de olhar (verificado por forma de onda); desativado por defeito'
+    },
+    RaiseSensitivity: {
+      label: 'Sensibilidade da luz',
+      options: ['Conservador', 'Normal', 'Agressivo'],
+      description: 'Mais agressivo = mais reativo, mas mais ativações falsas'
     },
     Blink: {
       label: 'Dois-pontos piscando',
@@ -1056,6 +1140,9 @@ var I18N = {
   nl: makeLocale({
     heading: 'Suunto Core Like Instellingen',
     submit: 'Opslaan',
+    raiseSensInfo0: 'Conservatief: ideaal staand en zittend; licht niet op liggend, vrijwel nooit vals.',
+    raiseSensInfo1: 'Normaal: werkt staand, zittend en liggend — balans tussen reactie en valse activering.',
+    raiseSensInfo2: 'Aggressief: licht op bij de kleinste polsbeweging; armzwaaien kan het ook activeren.',
     sections: {
       SecAppearance: 'Weergave',
       SecTopMid: 'Bovenbalk & Hoofddisplay',
@@ -1092,6 +1179,11 @@ var I18N = {
     SmartRaiseLight: {
       label: 'Slimme polslicht',
       description: 'Schakelt de achtergrondverlichting alleen in bij een echte polsbeweging om te kijken (golfvorm-geverifieerd); standaard uit'
+    },
+    RaiseSensitivity: {
+      label: 'Lichtgevoeligheid',
+      options: ['Conservatief', 'Normaal', 'Aggressief'],
+      description: 'Aggressiever = sneller, maar meer valse activeringen'
     },
     Blink: {
       label: 'Knipperende dubbele punt',
@@ -1155,6 +1247,9 @@ var I18N = {
   ru: makeLocale({
     heading: 'Настройки Suunto Core Like',
     submit: 'Сохранить',
+    raiseSensInfo0: 'Консервативная: для положений стоя и сидя; лёжа не включается, ложных срабатываний почти нет.',
+    raiseSensInfo1: 'Обычная: работает стоя, сидя и лёжа — баланс отзывчивости и ложных включений.',
+    raiseSensInfo2: 'Агрессивная: включается при малейшем подъёме руки; взмахи при ходьбе тоже могут её включать.',
     sections: {
       SecAppearance: 'Внешний вид',
       SecTopMid: 'Верхняя строка и главный экран',
@@ -1191,6 +1286,11 @@ var I18N = {
     SmartRaiseLight: {
       label: 'Умная подсветка при взгляде',
       description: 'Включает подсветку только при настоящем взгляде на часы (проверка по форме сигнала); по умолчанию выключено'
+    },
+    RaiseSensitivity: {
+      label: 'Чувствительность подсветки',
+      options: ['Консервативная', 'Обычная', 'Агрессивная'],
+      description: 'Агрессивнее = быстрее срабатывает, но больше ложных включений'
     },
     Blink: {
       label: 'Мигающее двоеточие',
@@ -1254,6 +1354,9 @@ var I18N = {
   fi: makeLocale({
     heading: 'Suunto Core Like -asetukset',
     submit: 'Tallenna',
+    raiseSensInfo0: 'Rauhallinen: sopii seisomiseen ja istumiseen; ei syty makuulla, harvemmin vääriä syttymisiä.',
+    raiseSensInfo1: 'Normaali: toimii seisten, istuen ja makuulla — tasapaino herkkyyden ja väärien syttymisten välillä.',
+    raiseSensInfo2: 'Aggressiivinen: syttyy pienimmästäkin ranteen noston; käden heilautukset voivat myös sytyttää sen.',
     sections: {
       SecAppearance: 'Ulkoasu',
       SecTopMid: 'Ylärivi ja päänäyttö',
@@ -1290,6 +1393,11 @@ var I18N = {
     SmartRaiseLight: {
       label: 'Älykäs ranteen kääntövalo',
       description: 'Sytyttää taustavalon vain kun todella käännät rannetta katsomaan (aaltomuototarkistus); oletuksena pois'
+    },
+    RaiseSensitivity: {
+      label: 'Valon herkkyys',
+      options: ['Rauhallinen', 'Normaali', 'Aggressiivinen'],
+      description: 'Aggressiivisempi = herkempi, mutta enemmän vääriä syttymisiä'
     },
     Blink: {
       label: 'Vilkkuva kaksoispiste',
@@ -1353,6 +1461,9 @@ var I18N = {
   pl: makeLocale({
     heading: 'Ustawienia Suunto Core Like',
     submit: 'Zapisz',
+    raiseSensInfo0: 'Konserwatywna: najlepsza na stojąco i siedząco; na leżąco nie zapala się, prawie bez fałszywych włączeń.',
+    raiseSensInfo1: 'Normalna: działa na stojąco, siedząco i leżąco — balans między czułością a fałszywymi włączeniami.',
+    raiseSensInfo2: 'Agresywna: zapala się przy najlżejszym uniesieniu; machanie ręką też może ją włączyć.',
     sections: {
       SecAppearance: 'Wygląd',
       SecTopMid: 'Górny pasek i główny ekran',
@@ -1389,6 +1500,11 @@ var I18N = {
     SmartRaiseLight: {
       label: 'Inteligentne podświetlenie nadgarstka',
       description: 'Włącza podświetlenie tylko przy prawdziwym uniesieniu nadgarstka (weryfikacja przebiegu); domyślnie wyłączone'
+    },
+    RaiseSensitivity: {
+      label: 'Czułość podświetlenia',
+      options: ['Konserwatywna', 'Normalna', 'Agresywna'],
+      description: 'Agresywniejsza = szybsza reakcja, ale więcej przypadkowych włączeń'
     },
     Blink: {
       label: 'Migający dwukropek',

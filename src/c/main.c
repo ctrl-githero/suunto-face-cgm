@@ -53,6 +53,7 @@
 #define PERSIST_PAGE_SLOT4 39
 #define PERSIST_SHOW_AMPM 40
 #define PERSIST_SMART_LIGHT 41
+#define PERSIST_RAISE_SENS 42
 
 enum { CELL_STEPS, CELL_HR, CELL_BATT, CELL_TEMP, CELL_DATE, CELL_NONE };
 enum { MID_TIME, MID_STEPS, MID_HR };
@@ -78,25 +79,44 @@ enum { TAP_OFF, TAP_SINGLE };
 #define BEZEL_TAIL_MAX_JERK      160
 #define BEZEL_MIN_COS_ANGLE      0.951
 
-// v0.9.25 Smart Raise Light — dual-path detection (shared 3s cooldown).
+// v0.9.25/v0.9.26 Smart Raise Light — dual-path detection (shared cooldown).
 // Path A (primary, hardware-proven standing/sitting in v0.9.23): absolute pose
 //   machine 垂臂(z>=-350mg) -> 观看(z<=-580mg) -> settle 120ms (anchor dev<=200mg).
-// Path B (secondary, covers lying down): relative rotation vs a stillness
-//   baseline that FREEZES the moment rotation starts: >=30deg within 2s, no
-//   spike abort (knocks are handled by the bezel pipeline anyway; a knock
-//   lighting the screen is harmless), settle 100ms.
+// Path B (secondary, covers lying down; disabled in Conservative mode):
+//   relative rotation vs a stillness baseline that FREEZES the moment rotation
+//   starts: >=30deg within 2s, no spike abort (knocks are handled by the bezel
+//   pipeline anyway; a knock lighting the screen is harmless), settle 100ms.
 // Either path lights via light_enable_interaction() only; never light_enable(false).
 #define WRA_AWAY_Z_MIN        -350
 #define WRA_VIEW_Z_MAX        -580
 #define WRA_SETTLE_DEV         200
-#define WRA_SETTLE_SAMPLES       6   // ~120ms at 50Hz
 #define WRB_STILL_JERK_MG      150
 #define WRB_BASE_STILL_SAMPLES  15   // 300ms still -> baseline valid
-#define WRB_RAISE_COS         0.866  // cos(30deg)
 #define WRB_RAISE_WINDOW_MS   2000
 #define WRB_SETTLE_JERK_MG     200
-#define WRB_SETTLE_SAMPLES       5   // ~100ms at 50Hz
-#define WR_LIGHT_COOLDOWN_MS  3000
+
+// v0.9.26: sensitivity levels (0 Conservative / 1 Normal / 2 Aggressive).
+// Conservative = Path A ONLY, exactly the v0.9.23 absolute-pose machine
+// (settle 120ms, cooldown 3s; Path B disabled, lying down stays dark by design).
+// Normal = v0.9.25 dual-path values. Aggressive = relaxed dual-path.
+// More aggressive = more responsive, more false lights.
+static int s_raise_sens = 1;
+static int wra_settle_samples(void) {
+  static const int v[3] = { 6, 6, 4 };       // 120 / 120 / 80 ms
+  return v[s_raise_sens];
+}
+static double wrb_raise_cos(void) {
+  static const double v[3] = { 0.866, 0.866, 0.927 };  // (B off) / 30 / 22 deg
+  return v[s_raise_sens];
+}
+static int wrb_settle_samples(void) {
+  static const int v[3] = { 5, 5, 3 };       // (B off) / 100 / 60 ms
+  return v[s_raise_sens];
+}
+static uint32_t wr_cooldown_ms(void) {
+  static const uint32_t v[3] = { 3000, 3000, 1500 };  // 3s = v0.9.23 original
+  return v[s_raise_sens];
+}
 enum { WX_STYLE_SOLID = 0, WX_STYLE_SWISS = 1, WX_STYLE_COUNT };
 enum { PAGE_DATE, PAGE_WEATHER, PAGE_TREND, PAGE_FIT, PAGE_COUNT };
 #define PAGE_NONE PAGE_COUNT
@@ -2095,10 +2115,10 @@ static void accel_data_handler(AccelData *data, uint32_t num_samples) {
           if (adev > WRA_SETTLE_DEV) {
             s_pa_rx = x; s_pa_ry = y; s_pa_rz = z;
             s_pa_settle = 1;                       // still moving: re-anchor
-          } else if (++s_pa_settle >= WRA_SETTLE_SAMPLES) {
+          } else if (++s_pa_settle >= wra_settle_samples()) {
             s_pa_armed = false;
             s_pa_settle = 0;
-            if (sample64 > s_last_light_ms + WR_LIGHT_COOLDOWN_MS) {
+            if (sample64 > s_last_light_ms + wr_cooldown_ms()) {
               s_last_light_ms = sample64;
               light_enable_interaction();
             }
@@ -2107,7 +2127,11 @@ static void accel_data_handler(AccelData *data, uint32_t num_samples) {
       }
 
       // ---- Path B: relative rotation vs frozen stillness baseline ----
-      if (!s_rb_active) {
+      // Disabled entirely in Conservative mode (that mode is byte-for-byte
+      // the v0.9.23 pose machine; lying down intentionally stays dark).
+      if (s_raise_sens == 0) {
+        // conservative: Path B off
+      } else if (!s_rb_active) {
         if (wj <= WRB_STILL_JERK_MG) {
           s_rb_still++;
           if (s_rb_still >= WRB_BASE_STILL_SAMPLES) {
@@ -2137,14 +2161,14 @@ static void accel_data_handler(AccelData *data, uint32_t num_samples) {
           s_rb_valid = false;
           s_rb_still = 0;
           s_rb_settle = 0;
-        } else if (vec_cos_angle(s_rb_bx, s_rb_by, s_rb_bz, x, y, z) <= WRB_RAISE_COS) {
+        } else if (vec_cos_angle(s_rb_bx, s_rb_by, s_rb_bz, x, y, z) <= wrb_raise_cos()) {
           if (wj <= WRB_SETTLE_JERK_MG) {
-            if (++s_rb_settle >= WRB_SETTLE_SAMPLES) {
+            if (++s_rb_settle >= wrb_settle_samples()) {
               s_rb_active = false;
               s_rb_valid = false;
               s_rb_still = 0;
               s_rb_settle = 0;
-              if (sample64 > s_last_light_ms + WR_LIGHT_COOLDOWN_MS) {
+              if (sample64 > s_last_light_ms + wr_cooldown_ms()) {
                 s_last_light_ms = sample64;
                 light_enable_interaction();
               }
@@ -2368,6 +2392,13 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     s_smart_light = tuple_int(tp, s_smart_light) ? 1 : 0;
     persist_write_int(PERSIST_SMART_LIGHT, s_smart_light);
     apply_tap_settings();
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_RaiseSensitivity))) {
+    int v = tuple_int(tp, s_raise_sens);
+    if (v < 0) v = 0;
+    if (v > 2) v = 2;
+    s_raise_sens = v;
+    persist_write_int(PERSIST_RAISE_SENS, s_raise_sens);
   }
   if ((tp = dict_find(iter, MESSAGE_KEY_ShowAlarm))) {
     int v = tuple_int(tp, s_show_alarm);
@@ -2621,6 +2652,7 @@ static void init(void) {
   load_persist_int(PERSIST_TEMP_UNIT, &s_temp_unit, TEMP_UNIT_C, TEMP_UNIT_F, TEMP_UNIT_C);
   load_persist_int(PERSIST_SHOW_AMPM, &s_show_ampm, 0, 1, 1);
   load_persist_int(PERSIST_SMART_LIGHT, &s_smart_light, 0, 1, 0);
+  load_persist_int(PERSIST_RAISE_SENS, &s_raise_sens, 0, 2, 1);
   load_persist_int(PERSIST_SHOW_ALARM, &s_show_alarm, 0, 1, 0);
   load_persist_int(PERSIST_COLOR_ACCENTS, &s_color_accents, 0, 1, 0);
   load_persist_int(PERSIST_INTRO_ANIM, &s_intro_anim, INTRO_ANIM_OFF, INTRO_ANIM_COUNT - 1, INTRO_ANIM_DOTBYDOT);
