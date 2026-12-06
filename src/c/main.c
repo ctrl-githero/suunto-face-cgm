@@ -529,7 +529,23 @@ static void draw_top_cell_at(GContext *ctx, int kind, int align, int y_center,
       }
       break;
     case CELL_DATE:
-      snprintf(text, sizeof(text), "%d.%02d", t->tm_mon + 1, t->tm_mday);
+      // Top-row date follows the DateFmt setting (month/day order +
+      // separator only; no weekday -- the cell is too narrow for it).
+      switch (s_date_fmt) {
+        case DFMT_WD_DM_DOT:
+        case DFMT_DM_DOT_WD:
+          snprintf(text, sizeof(text), "%02d.%d", t->tm_mday, t->tm_mon + 1);
+          break;
+        case DFMT_WD_MD_DASH:
+          snprintf(text, sizeof(text), "%d-%02d", t->tm_mon + 1, t->tm_mday);
+          break;
+        case DFMT_WD_MD_SLASH:
+          snprintf(text, sizeof(text), "%d/%02d", t->tm_mon + 1, t->tm_mday);
+          break;
+        default:
+          snprintf(text, sizeof(text), "%d.%02d", t->tm_mon + 1, t->tm_mday);
+          break;
+      }
       break;
     default:
       return;
