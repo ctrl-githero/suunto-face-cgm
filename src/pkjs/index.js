@@ -84,6 +84,13 @@ var clayConfig = [
       },
       {
         type: 'toggle',
+        messageKey: 'SmartRaiseLight',
+        defaultValue: false,
+        label: '智能抬腕亮屏',
+        description: '用波形判别区分真抬腕看表与日常乱晃，只有真抬腕才点背光；默认关闭'
+      },
+      {
+        type: 'toggle',
         messageKey: 'Blink',
         defaultValue: false,
         label: '冒号闪烁',

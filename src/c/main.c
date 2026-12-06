@@ -52,6 +52,7 @@
 #define PERSIST_PAGE_SLOT3 38
 #define PERSIST_PAGE_SLOT4 39
 #define PERSIST_SHOW_AMPM 40
+#define PERSIST_SMART_LIGHT 41
 
 enum { CELL_STEPS, CELL_HR, CELL_BATT, CELL_TEMP, CELL_DATE, CELL_NONE };
 enum { MID_TIME, MID_STEPS, MID_HR };
@@ -76,6 +77,14 @@ enum { TAP_OFF, TAP_SINGLE };
 #define BEZEL_MAX_WIDTH_SAMPLES  3
 #define BEZEL_TAIL_MAX_JERK      160
 #define BEZEL_MIN_COS_ANGLE      0.951
+
+// v0.9.23 Smart Raise Light (default off): reuse the same 50 Hz stream to
+// detect "smooth wrist raise -> settled at viewing pose".
+#define WR_AWAY_Z_MIN           -350   // mg: watch face tilted away (arm hanging)
+#define WR_VIEW_Z_MAX           -580   // mg: watch face toward viewer
+#define WR_SETTLE_DEV            200   // mg max L1 deviation from settle anchor
+#define WR_SETTLE_SAMPLES        6     // ~120 ms stable at viewing pose
+#define WR_LIGHT_COOLDOWN_MS   3000    // min interval between light triggers
 enum { WX_STYLE_SOLID = 0, WX_STYLE_SWISS = 1, WX_STYLE_COUNT };
 enum { PAGE_DATE, PAGE_WEATHER, PAGE_TREND, PAGE_FIT, PAGE_COUNT };
 #define PAGE_NONE PAGE_COUNT
@@ -171,8 +180,16 @@ static AppTimer *s_intro_fallback_timer = NULL;
 static bool s_focus_subscribed = false;
 static int s_tap_mode = TAP_SINGLE;
 static bool s_tap_subscribed = false;
+static bool s_hw_tap_subscribed = false;
 static bool s_has_tap = false;
 static uint32_t s_last_tap_ms = 0;
+static int s_smart_light = 0;
+
+// v0.9.23 wrist-raise-to-view settle detector state
+static bool s_wr_armed = false;
+static int s_wr_settle = 0;
+static int16_t s_wr_ref_x = 0, s_wr_ref_y = 0, s_wr_ref_z = 0;
+static uint64_t s_last_light_ms = 0;
 
 // v0.9.22 bezel-tap discriminator state
 static int16_t s_bh_x[BEZEL_HIST_LEN];
@@ -2034,6 +2051,36 @@ static void accel_data_handler(AccelData *data, uint32_t num_samples) {
       }
     }
 
+    // v0.9.23 Smart Raise Light: smooth raise -> settle at viewing pose.
+    // Only ever calls light_enable_interaction() (system-managed duration);
+    // NEVER calls light_enable(false) so we never cut a system-lit light.
+    if (s_smart_light) {
+      if (z >= WR_AWAY_Z_MIN) {
+        s_wr_armed = true;
+        s_wr_settle = 0;
+      } else if (s_wr_armed && z <= WR_VIEW_Z_MAX) {
+        if (s_wr_settle == 0) {
+          s_wr_ref_x = x; s_wr_ref_y = y; s_wr_ref_z = z;
+          s_wr_settle = 1;
+        } else {
+          int wdev = abs((int)x - (int)s_wr_ref_x) +
+                     abs((int)y - (int)s_wr_ref_y) +
+                     abs((int)z - (int)s_wr_ref_z);
+          if (wdev > WR_SETTLE_DEV) {
+            s_wr_ref_x = x; s_wr_ref_y = y; s_wr_ref_z = z;
+            s_wr_settle = 1;                       // still moving: re-anchor
+          } else if (++s_wr_settle >= WR_SETTLE_SAMPLES) {
+            s_wr_armed = false;
+            s_wr_settle = 0;
+            if (sample64 > s_last_light_ms + WR_LIGHT_COOLDOWN_MS) {
+              s_last_light_ms = sample64;
+              light_enable_interaction();
+            }
+          }
+        }
+      }
+    }
+
     bezel_hist_push(x, y, z);
 
     if (s_accel_has_prev) {
@@ -2060,20 +2107,33 @@ static void tap_handler(AccelAxisType axis, int32_t direction) {
 
 static void apply_tap_settings(void) {
   s_has_tap = false;
-  if (s_tap_mode == TAP_OFF) {
+  bool want_data = (s_tap_mode != TAP_OFF) || s_smart_light;
+  if (!want_data) {
     if (s_tap_subscribed) {
       accel_tap_service_unsubscribe();
       accel_data_service_unsubscribe();
       s_tap_subscribed = false;
+      s_hw_tap_subscribed = false;
     }
-  } else if (!s_tap_subscribed) {
+    return;
+  }
+  if (!s_tap_subscribed) {
     bezel_reset_state();
     s_accel_has_prev = false;
     s_accel_has_prev2 = false;
+    s_wr_armed = false;
+    s_wr_settle = 0;
     accel_service_set_sampling_rate(ACCEL_SAMPLING_50HZ);
     accel_data_service_subscribe(BEZEL_ACCEL_BATCH_SIZE, accel_data_handler);
-    accel_tap_service_subscribe(tap_handler);
     s_tap_subscribed = true;
+  }
+  // HW tap interrupt only needed for bezel-tap page switching.
+  if (s_tap_mode != TAP_OFF && !s_hw_tap_subscribed) {
+    accel_tap_service_subscribe(tap_handler);
+    s_hw_tap_subscribed = true;
+  } else if (s_tap_mode == TAP_OFF && s_hw_tap_subscribed) {
+    accel_tap_service_unsubscribe();
+    s_hw_tap_subscribed = false;
   }
 }
 
@@ -2222,6 +2282,11 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     int v = tuple_int(tp, s_show_ampm);
     s_show_ampm = (v != 0) ? 1 : 0;
     persist_write_int(PERSIST_SHOW_AMPM, s_show_ampm);
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_SmartRaiseLight))) {
+    s_smart_light = tuple_int(tp, s_smart_light) ? 1 : 0;
+    persist_write_int(PERSIST_SMART_LIGHT, s_smart_light);
+    apply_tap_settings();
   }
   if ((tp = dict_find(iter, MESSAGE_KEY_ShowAlarm))) {
     int v = tuple_int(tp, s_show_alarm);
@@ -2474,6 +2539,7 @@ static void init(void) {
   load_persist_int(PERSIST_WX_ICON, &s_wx_icon, 0, WX_STYLE_COUNT - 1, WX_STYLE_SWISS);
   load_persist_int(PERSIST_TEMP_UNIT, &s_temp_unit, TEMP_UNIT_C, TEMP_UNIT_F, TEMP_UNIT_C);
   load_persist_int(PERSIST_SHOW_AMPM, &s_show_ampm, 0, 1, 1);
+  load_persist_int(PERSIST_SMART_LIGHT, &s_smart_light, 0, 1, 0);
   load_persist_int(PERSIST_SHOW_ALARM, &s_show_alarm, 0, 1, 0);
   load_persist_int(PERSIST_COLOR_ACCENTS, &s_color_accents, 0, 1, 0);
   load_persist_int(PERSIST_INTRO_ANIM, &s_intro_anim, INTRO_ANIM_OFF, INTRO_ANIM_COUNT - 1, INTRO_ANIM_DOTBYDOT);
@@ -2596,6 +2662,7 @@ static void deinit(void) {
     accel_tap_service_unsubscribe();
     accel_data_service_unsubscribe();
     s_tap_subscribed = false;
+    s_hw_tap_subscribed = false;
   }
   if (s_health_subscribed) {
     health_service_set_hrv_sample_period(0);

@@ -23,6 +23,7 @@ function makeLocale(cfg) {
     IntroAnim: cfg.IntroAnim,
     TimeFmt: cfg.TimeFmt,
     ShowAmPm: cfg.ShowAmPm,
+    SmartRaiseLight: cfg.SmartRaiseLight,
     Blink: cfg.Blink,
     Top1: tops.Top1,
     Top2: tops.Top2,
@@ -97,6 +98,10 @@ var I18N = {
     ShowAmPm: {
       label: '显示 AM/PM',
       description: '仅 12 小时制下生效；关闭后大时间按无徽章宽度居中'
+    },
+    SmartRaiseLight: {
+      label: '智能抬腕亮屏',
+      description: '仅当检测到真正抬腕看表时点亮背光（波形判别区分乱晃）；默认关闭'
     },
     Blink: {
       label: '冒号闪烁',
@@ -193,6 +198,10 @@ var I18N = {
       label: '顯示 AM/PM',
       description: '僅 12 小時制下生效；關閉後大時間依無徽章寬度置中'
     },
+    SmartRaiseLight: {
+      label: '智慧抬腕亮屏',
+      description: '僅在偵測到真正抬腕看錶時點亮背光（波形判別區分亂晃）；預設關閉'
+    },
     Blink: {
       label: '冒號閃爍',
       description: '開啟後螢幕每秒更新一次，耗電明顯增加'
@@ -287,6 +296,10 @@ var I18N = {
     ShowAmPm: {
       label: 'Show AM/PM',
       description: 'Only applies in 12-hour mode; when off, the time is centered without the badge'
+    },
+    SmartRaiseLight: {
+      label: 'Smart Raise Light',
+      description: 'Lights the backlight only on a true wrist-raise-to-view (waveform-verified); off by default'
     },
     Blink: {
       label: 'Blinking Colon',
@@ -383,6 +396,10 @@ var I18N = {
       label: 'AM/PM を表示',
       description: '12時間制の場合のみ有効。オフ時はバッジなしの幅で中央配置'
     },
+    SmartRaiseLight: {
+      label: 'スマート手首上げライト',
+      description: '本当に腕を上げて見た時だけバックライトを点灯（波形判別で誤動作を防止）；初期値はオフ'
+    },
     Blink: {
       label: 'コロンの点滅',
       description: 'オンにすると毎秒画面を更新するため、バッテリー消費が大幅に増えます。'
@@ -477,6 +494,10 @@ var I18N = {
     ShowAmPm: {
       label: 'AM/PM 표시',
       description: '12시간제에서만 적용. 끄면 배지 없는 너비로 가운데 정렬'
+    },
+    SmartRaiseLight: {
+      label: '스마트 손목 들기 라이트',
+      description: '진짜로 손목을 들어 볼 때만 백라이트를 켭니다(파형 판별로 오작동 방지); 기본값 꺼짐'
     },
     Blink: {
       label: '콜론 깜박임',
@@ -573,6 +594,10 @@ var I18N = {
       label: 'AM/PM anzeigen',
       description: 'Nur im 12-Stunden-Format wirksam; bei Aus wird ohne Abzeichen zentriert'
     },
+    SmartRaiseLight: {
+      label: 'Smart Raise Light',
+      description: 'Aktiviert die Hintergrundbeleuchtung nur bei echter Handgelenkhebung (wellenformgeprüft); standardmäßig aus'
+    },
     Blink: {
       label: 'Blinkender Doppelpunkt',
       description: 'Aktualisiert das Display jede Sekunde — erhöht den Akkuverbrauch spürbar.'
@@ -667,6 +692,10 @@ var I18N = {
     ShowAmPm: {
       label: 'Afficher AM/PM',
       description: 'Actif uniquement au format 12 h ; sinon l’heure est centrée sans badge'
+    },
+    SmartRaiseLight: {
+      label: 'Éclairage intelligent au poignet',
+      description: 'N\'allume le rétroéclairage que lors d\'un vrai geste de consultation (vérifié par forme d\'onde) ; désactivé par défaut'
     },
     Blink: {
       label: 'Deux-points clignotants',
@@ -763,6 +792,10 @@ var I18N = {
       label: 'Mostrar AM/PM',
       description: 'Solo en formato de 12 horas; al desactivar, la hora se centra sin insignia'
     },
+    SmartRaiseLight: {
+      label: 'Luz inteligente al girar la muñeca',
+      description: 'Enciende la luz solo al levantar la muñeca de verdad (verificado por forma de onda); desactivado por defecto'
+    },
     Blink: {
       label: 'Dos puntos parpadeantes',
       description: 'Actualiza la pantalla cada segundo; aumenta notablemente el consumo de batería.'
@@ -857,6 +890,10 @@ var I18N = {
     ShowAmPm: {
       label: 'Mostra AM/PM',
       description: 'Solo nel formato 12 ore; se disattivato, l’ora è centrata senza badge'
+    },
+    SmartRaiseLight: {
+      label: 'Luce intelligente al polso',
+      description: 'Accende la retroilluminazione solo quando alzi davvero il polso per guardare (verifica a forma d\'onda); disattivata di default'
     },
     Blink: {
       label: 'Due punti lampeggianti',
@@ -953,6 +990,10 @@ var I18N = {
       label: 'Mostrar AM/PM',
       description: 'Apenas no formato de 12 horas; ao desativar, a hora é centrada sem o distintivo'
     },
+    SmartRaiseLight: {
+      label: 'Luz inteligente ao levantar o pulso',
+      description: 'Acende a luz de fundo apenas num verdadeiro gesto de olhar (verificado por forma de onda); desativado por defeito'
+    },
     Blink: {
       label: 'Dois-pontos piscando',
       description: 'Atualiza a tela a cada segundo — aumenta visivelmente o consumo de bateria.'
@@ -1047,6 +1088,10 @@ var I18N = {
     ShowAmPm: {
       label: 'AM/PM weergeven',
       description: 'Alleen bij 12-uursweergave; bij uit wordt de tijd zonder badge gecentreerd'
+    },
+    SmartRaiseLight: {
+      label: 'Slimme polslicht',
+      description: 'Schakelt de achtergrondverlichting alleen in bij een echte polsbeweging om te kijken (golfvorm-geverifieerd); standaard uit'
     },
     Blink: {
       label: 'Knipperende dubbele punt',
@@ -1143,6 +1188,10 @@ var I18N = {
       label: 'Показывать AM/PM',
       description: 'Действует только в 12-часовом формате; при отключении время центрируется без значка'
     },
+    SmartRaiseLight: {
+      label: 'Умная подсветка при взгляде',
+      description: 'Включает подсветку только при настоящем взгляде на часы (проверка по форме сигнала); по умолчанию выключено'
+    },
     Blink: {
       label: 'Мигающее двоеточие',
       description: 'Обновляет экран каждую секунду — заметно увеличивает расход батареи.'
@@ -1238,6 +1287,10 @@ var I18N = {
       label: 'Näytä AM/PM',
       description: 'Vain 12 tunnin muodossa; pois päältä kello keskitetään ilman merkkiä'
     },
+    SmartRaiseLight: {
+      label: 'Älykäs ranteen kääntövalo',
+      description: 'Sytyttää taustavalon vain kun todella käännät rannetta katsomaan (aaltomuototarkistus); oletuksena pois'
+    },
     Blink: {
       label: 'Vilkkuva kaksoispiste',
       description: 'Päivittää näytön joka sekunti — lisää akun kulutusta huomattavasti.'
@@ -1332,6 +1385,10 @@ var I18N = {
     ShowAmPm: {
       label: 'Pokaż AM/PM',
       description: 'Tylko w formacie 12-godzinnym; po wyłączeniu godzina jest wyśrodkowana bez oznaczenia'
+    },
+    SmartRaiseLight: {
+      label: 'Inteligentne podświetlenie nadgarstka',
+      description: 'Włącza podświetlenie tylko przy prawdziwym uniesieniu nadgarstka (weryfikacja przebiegu); domyślnie wyłączone'
     },
     Blink: {
       label: 'Migający dwukropek',
