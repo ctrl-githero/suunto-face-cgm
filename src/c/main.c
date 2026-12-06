@@ -100,7 +100,7 @@ enum { TAP_OFF, TAP_SINGLE };
 // (settle 120ms, cooldown 3s; Path B disabled, lying down stays dark by design).
 // Normal = v0.9.25 dual-path values. Aggressive = relaxed dual-path.
 // More aggressive = more responsive, more false lights.
-static int s_raise_sens = 1;
+static int s_raise_sens = 0;
 static int wra_settle_samples(void) {
   static const int v[3] = { 6, 6, 4 };       // 120 / 120 / 80 ms
   return v[s_raise_sens];
@@ -2651,8 +2651,11 @@ static void init(void) {
   load_persist_int(PERSIST_WX_ICON, &s_wx_icon, 0, WX_STYLE_COUNT - 1, WX_STYLE_SWISS);
   load_persist_int(PERSIST_TEMP_UNIT, &s_temp_unit, TEMP_UNIT_C, TEMP_UNIT_F, TEMP_UNIT_C);
   load_persist_int(PERSIST_SHOW_AMPM, &s_show_ampm, 0, 1, 1);
-  load_persist_int(PERSIST_SMART_LIGHT, &s_smart_light, 0, 1, 0);
-  load_persist_int(PERSIST_RAISE_SENS, &s_raise_sens, 0, 2, 1);
+  // Defaults: SmartRaiseLight ON, RaiseSensitivity Conservative (0) for
+  // users who never stored a value; stored user values are always respected
+  // (load_persist_int only falls back to the default when the key is absent).
+  load_persist_int(PERSIST_SMART_LIGHT, &s_smart_light, 0, 1, 1);
+  load_persist_int(PERSIST_RAISE_SENS, &s_raise_sens, 0, 2, 0);
   load_persist_int(PERSIST_SHOW_ALARM, &s_show_alarm, 0, 1, 0);
   load_persist_int(PERSIST_COLOR_ACCENTS, &s_color_accents, 0, 1, 0);
   load_persist_int(PERSIST_INTRO_ANIM, &s_intro_anim, INTRO_ANIM_OFF, INTRO_ANIM_COUNT - 1, INTRO_ANIM_DOTBYDOT);

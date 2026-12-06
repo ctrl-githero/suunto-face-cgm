@@ -85,14 +85,14 @@ var clayConfig = [
       {
         type: 'toggle',
         messageKey: 'SmartRaiseLight',
-        defaultValue: false,
+        defaultValue: true,
         label: '智能抬腕亮屏',
-        description: '用波形判别区分真抬腕看表与日常乱晃，只有真抬腕才点背光；默认关闭'
+        description: '用波形判别区分真抬腕看表与日常乱晃，只有真抬腕才点背光；默认开启'
       },
       {
         type: 'select',
         messageKey: 'RaiseSensitivity',
-        defaultValue: '1',
+        defaultValue: '0',
         label: '亮屏灵敏度',
         options: [
           { label: '保守', value: '0' },

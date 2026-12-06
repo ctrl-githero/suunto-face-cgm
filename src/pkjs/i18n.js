@@ -108,7 +108,7 @@ var I18N = {
     },
     SmartRaiseLight: {
       label: '智能抬腕亮屏',
-      description: '仅当检测到真正抬腕看表时点亮背光（波形判别区分乱晃）；默认关闭'
+      description: '仅当检测到真正抬腕看表时点亮背光（波形判别区分乱晃）；默认开启'
     },
     RaiseSensitivity: {
       label: '亮屏灵敏度',
@@ -215,7 +215,7 @@ var I18N = {
     },
     SmartRaiseLight: {
       label: '智慧抬腕亮屏',
-      description: '僅在偵測到真正抬腕看錶時點亮背光（波形判別區分亂晃）；預設關閉'
+      description: '僅在偵測到真正抬腕看錶時點亮背光（波形判別區分亂晃）；預設開啟'
     },
     RaiseSensitivity: {
       label: '亮屏靈敏度',
@@ -322,7 +322,7 @@ var I18N = {
     },
     SmartRaiseLight: {
       label: 'Smart Raise Light',
-      description: 'Lights the backlight only on a true wrist-raise-to-view (waveform-verified); off by default'
+      description: 'Lights the backlight only on a true wrist-raise-to-view (waveform-verified); on by default'
     },
     RaiseSensitivity: {
       label: 'Raise Sensitivity',
@@ -429,7 +429,7 @@ var I18N = {
     },
     SmartRaiseLight: {
       label: 'スマート手首上げライト',
-      description: '本当に腕を上げて見た時だけバックライトを点灯（波形判別で誤動作を防止）；初期値はオフ'
+      description: '本当に腕を上げて見た時だけバックライトを点灯（波形判別で誤動作を防止）；初期値はオン'
     },
     RaiseSensitivity: {
       label: 'ライト感度',
@@ -536,7 +536,7 @@ var I18N = {
     },
     SmartRaiseLight: {
       label: '스마트 손목 들기 라이트',
-      description: '진짜로 손목을 들어 볼 때만 백라이트를 켭니다(파형 판별로 오작동 방지); 기본값 꺼짐'
+      description: '진짜로 손목을 들어 볼 때만 백라이트를 켭니다(파형 판별로 오작동 방지); 기본값 켜짐'
     },
     RaiseSensitivity: {
       label: '라이트 민감도',
@@ -643,7 +643,7 @@ var I18N = {
     },
     SmartRaiseLight: {
       label: 'Smart Raise Light',
-      description: 'Aktiviert die Hintergrundbeleuchtung nur bei echter Handgelenkhebung (wellenformgeprüft); standardmäßig aus'
+      description: 'Aktiviert die Hintergrundbeleuchtung nur bei echter Handgelenkhebung (wellenformgeprüft); standardmäßig an'
     },
     RaiseSensitivity: {
       label: 'Licht-Empfindlichkeit',
@@ -750,7 +750,7 @@ var I18N = {
     },
     SmartRaiseLight: {
       label: 'Éclairage intelligent au poignet',
-      description: 'N\'allume le rétroéclairage que lors d\'un vrai geste de consultation (vérifié par forme d\'onde) ; désactivé par défaut'
+      description: 'N\'allume le rétroéclairage que lors d\'un vrai geste de consultation (vérifié par forme d\'onde) ; activé par défaut'
     },
     RaiseSensitivity: {
       label: 'Sensibilité d\'éclairage',
@@ -857,7 +857,7 @@ var I18N = {
     },
     SmartRaiseLight: {
       label: 'Luz inteligente al girar la muñeca',
-      description: 'Enciende la luz solo al levantar la muñeca de verdad (verificado por forma de onda); desactivado por defecto'
+      description: 'Enciende la luz solo al levantar la muñeca de verdad (verificado por forma de onda); activado por defecto'
     },
     RaiseSensitivity: {
       label: 'Sensibilidad de la luz',
@@ -964,7 +964,7 @@ var I18N = {
     },
     SmartRaiseLight: {
       label: 'Luce intelligente al polso',
-      description: 'Accende la retroilluminazione solo quando alzi davvero il polso per guardare (verifica a forma d\'onda); disattivata di default'
+      description: 'Accende la retroilluminazione solo quando alzi davvero il polso per guardare (verifica a forma d\'onda); attivata di default'
     },
     RaiseSensitivity: {
       label: 'Sensibilità della luce',
@@ -1071,7 +1071,7 @@ var I18N = {
     },
     SmartRaiseLight: {
       label: 'Luz inteligente ao levantar o pulso',
-      description: 'Acende a luz de fundo apenas num verdadeiro gesto de olhar (verificado por forma de onda); desativado por defeito'
+      description: 'Acende a luz de fundo apenas num verdadeiro gesto de olhar (verificado por forma de onda); ativado por defeito'
     },
     RaiseSensitivity: {
       label: 'Sensibilidade da luz',
@@ -1178,7 +1178,7 @@ var I18N = {
     },
     SmartRaiseLight: {
       label: 'Slimme polslicht',
-      description: 'Schakelt de achtergrondverlichting alleen in bij een echte polsbeweging om te kijken (golfvorm-geverifieerd); standaard uit'
+      description: 'Schakelt de achtergrondverlichting alleen in bij een echte polsbeweging om te kijken (golfvorm-geverifieerd); standaard aan'
     },
     RaiseSensitivity: {
       label: 'Lichtgevoeligheid',
@@ -1285,7 +1285,7 @@ var I18N = {
     },
     SmartRaiseLight: {
       label: 'Умная подсветка при взгляде',
-      description: 'Включает подсветку только при настоящем взгляде на часы (проверка по форме сигнала); по умолчанию выключено'
+      description: 'Включает подсветку только при настоящем взгляде на часы (проверка по форме сигнала); по умолчанию включено'
     },
     RaiseSensitivity: {
       label: 'Чувствительность подсветки',
@@ -1392,7 +1392,7 @@ var I18N = {
     },
     SmartRaiseLight: {
       label: 'Älykäs ranteen kääntövalo',
-      description: 'Sytyttää taustavalon vain kun todella käännät rannetta katsomaan (aaltomuototarkistus); oletuksena pois'
+      description: 'Sytyttää taustavalon vain kun todella käännät rannetta katsomaan (aaltomuototarkistus); oletuksena päällä'
     },
     RaiseSensitivity: {
       label: 'Valon herkkyys',
@@ -1499,7 +1499,7 @@ var I18N = {
     },
     SmartRaiseLight: {
       label: 'Inteligentne podświetlenie nadgarstka',
-      description: 'Włącza podświetlenie tylko przy prawdziwym uniesieniu nadgarstka (weryfikacja przebiegu); domyślnie wyłączone'
+      description: 'Włącza podświetlenie tylko przy prawdziwym uniesieniu nadgarstka (weryfikacja przebiegu); domyślnie włączone'
     },
     RaiseSensitivity: {
       label: 'Czułość podświetlenia',
