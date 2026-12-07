@@ -84,51 +84,72 @@ var clayConfig = [
       },
       {
         type: 'toggle',
+        messageKey: 'Blink',
+        defaultValue: false,
+        label: '冒号闪烁',
+        description: '开启后屏幕每秒刷新一次，耗电明显增加'
+      }
+    ]
+  },
+  {
+    type: 'section',
+    items: [
+      {
+        type: 'heading',
+        id: 'SecRaise',
+        defaultValue: '抬腕亮屏'
+      },
+      {
+        type: 'toggle',
         messageKey: 'SmartRaiseLight',
         defaultValue: true,
-        label: '智能抬腕亮屏',
-        description: '用波形判别区分真抬腕看表与日常乱晃，只有真抬腕才点背光；默认开启'
+        label: '智能抬腕亮屏'
       },
       {
         type: 'select',
         messageKey: 'RaiseSensitivity',
-        defaultValue: '0',
-        label: '亮屏灵敏度',
+        defaultValue: '1',
+        label: '抬腕模式',
         options: [
-          { label: '保守', value: '0' },
-          { label: '正常', value: '1' },
-          { label: '激进', value: '2' }
-        ],
-        description: '越激进越跟手，误亮越多'
+          { label: '站坐', value: '0' },
+          { label: '站坐+躺姿', value: '1' }
+        ]
       },
       {
-        type: 'text',
-        id: 'RaiseSensInfo0',
-        defaultValue: '保守：适合站立和坐着时使用；躺着不会亮，几乎不误亮。'
+        type: 'select',
+        messageKey: 'ViewAngle',
+        defaultValue: '0',
+        label: '观看角度',
+        options: [
+          { label: '标准', value: '0' },
+          { label: '偏低', value: '1' },
+          { label: '平放', value: '2' }
+        ]
       },
       {
-        type: 'text',
-        id: 'RaiseSensInfo1',
-        defaultValue: '正常：站、坐、躺都能亮，灵敏和误亮之间取平衡。'
+        type: 'select',
+        messageKey: 'LowerOff',
+        defaultValue: '1',
+        label: '放下熄灯',
+        options: [
+          { label: '关', value: '0' },
+          { label: '立即', value: '1' },
+          { label: '3 秒', value: '2' },
+          { label: '5 秒', value: '3' },
+          { label: '8 秒', value: '4' }
+        ]
       },
       {
-        type: 'text',
-        id: 'RaiseSensInfo2',
-        defaultValue: '激进：最跟手，轻微抬腕就亮；但走路摆臂等动作也更容易误亮。'
+        type: 'toggle',
+        messageKey: 'RespectQuietTime',
+        defaultValue: false,
+        label: '勿扰时段不亮'
       },
       {
         type: 'toggle',
         messageKey: 'SleepPause',
         defaultValue: true,
-        label: '深睡暂停',
-        description: 'Pebble Health 判定深睡时停止抬腕采样，省电且不被翻身误亮；默认开启'
-      },
-      {
-        type: 'toggle',
-        messageKey: 'Blink',
-        defaultValue: false,
-        label: '冒号闪烁',
-        description: '开启后屏幕每秒刷新一次，耗电明显增加'
+        label: '深睡暂停'
       }
     ]
   },
@@ -522,8 +543,11 @@ function customClayFn() {
       } else {
         evs.forEach(function(evStr) {
           var parts = evStr.split(',');
-          var path = parts[1] === '1' ? 'B' : 'A';
-          var sens = sensNames[parseInt(parts[2] || '0', 10)] || parts[2] || '';
+          var path = parts[1] === '2' ? 'R' : (parts[1] === '1' ? 'B' : 'A');
+          var si = parseInt(parts[2] || '0', 10);
+          if (si < 0) { si = 0; }
+          if (si >= sensNames.length) { si = sensNames.length - 1; }
+          var sens = sensNames[si] || parts[2] || '';
           line(parts[0] + ' · ' + path + ' · ' + sens);
         });
       }
@@ -552,8 +576,10 @@ function customClayFn() {
     // Per-level Raise Sensitivity explanation lines (localized by id)
     for (var ri = 0; ri < 3; ri++) {
       var rItem = clayConfig.getItemById('RaiseSensInfo' + ri);
-      var rText = pick(dict['raiseSensInfo' + ri], en['raiseSensInfo' + ri]);
-      if (rItem && rText) { rItem.set(rText); }
+      if (rItem) {
+        var rText = pick(dict['raiseSensInfo' + ri], en['raiseSensInfo' + ri]);
+        if (rText) { rItem.set(rText); }
+      }
     }
 
     var enSecs = en.sections || {};
@@ -653,6 +679,9 @@ function customClayFn() {
     // saving clears the watch counters, and it comes back off next time.
     var diagClearItem = clayConfig.getItemByMessageKey('DiagClear');
     if (diagClearItem) { diagClearItem.set(false); }
+    // v0.9.29 migration: legacy sensitivity tier 2 (Aggressive) -> mode 1
+    var modeItem = clayConfig.getItemByMessageKey('RaiseSensitivity');
+    if (modeItem && String(modeItem.get()) === '2') { modeItem.set('1'); }
   });
 }
 
