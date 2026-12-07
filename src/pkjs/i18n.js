@@ -25,7 +25,6 @@ function makeLocale(cfg) {
     ShowAmPm: cfg.ShowAmPm,
     SmartRaiseLight: cfg.SmartRaiseLight,
     RaiseSensitivity: cfg.RaiseSensitivity,
-    SleepPause: cfg.SleepPause,
     ViewAngle: cfg.ViewAngle,
     LowerOff: cfg.LowerOff,
     RespectQuietTime: cfg.RespectQuietTime,
@@ -112,17 +111,11 @@ var I18N = {
       label: '智能抬腕亮屏'
     },
     RaiseSensitivity: { label: '抬腕模式', options: ['站坐', '站坐+躺姿'] },
-    SleepPause: {
-      label: '深睡暂停'
-    },
     DiagClear: { label: '清除统计', description: '打开并保存后清零；开关会自动复位' },
     diag: {
       loading: '正在从手表读取…',
       today: '今日亮屏：A 路 {a} 次 · B 路 {b} 次',
       sleep: '最近一次睡眠期间亮屏：{n} 次',
-      pause: '深睡暂停：{s} → {e}',
-      pauseLive: '进行中',
-      pauseNone: '深睡暂停：尚无记录',
       last8: '最近 8 次触发（新→旧）：',
       none: '（暂无记录）',
       updated: '数据更新于 {t}'
@@ -231,17 +224,11 @@ var I18N = {
       label: '智慧抬腕亮屏'
     },
     RaiseSensitivity: { label: '抬腕模式', options: ['站坐', '站坐+躺姿'] },
-    SleepPause: {
-      label: '深睡暫停'
-    },
     DiagClear: { label: '清除統計', description: '打開並儲存後清零；開關會自動復位' },
     diag: {
       loading: '正在從手錶讀取…',
       today: '今日亮屏：A 路 {a} 次 · B 路 {b} 次',
       sleep: '最近一次睡眠期間亮屏：{n} 次',
-      pause: '深睡暫停：{s} → {e}',
-      pauseLive: '進行中',
-      pauseNone: '深睡暫停：尚無記錄',
       last8: '最近 8 次觸發（新→舊）：',
       none: '（暫無記錄）',
       updated: '資料更新於 {t}'
@@ -350,17 +337,11 @@ var I18N = {
       label: 'Smart Raise Light'
     },
     RaiseSensitivity: { label: 'Raise Mode', options: ['Stand & Sit', 'Stand, Sit & Lying'] },
-    SleepPause: {
-      label: 'Pause in deep sleep'
-    },
     DiagClear: { label: 'Clear statistics', description: 'Turn on and save to reset; the toggle resets itself' },
     diag: {
       loading: 'Reading from watch…',
       today: 'Lights today: Path A {a} · Path B {b}',
       sleep: 'Lights during last sleep: {n}',
-      pause: 'Deep-sleep pause: {s} → {e}',
-      pauseLive: 'ongoing',
-      pauseNone: 'Deep-sleep pause: no record yet',
       last8: 'Last 8 activations (newest first):',
       none: '(none yet)',
       updated: 'Data updated at {t}'
@@ -469,17 +450,11 @@ var I18N = {
       label: 'スマート手首上げライト'
     },
     RaiseSensitivity: { label: '点灯モード', options: ['立ち・座り', '立ち・座り・寝姿'] },
-    SleepPause: {
-      label: '深睡眠で一時停止'
-    },
     DiagClear: { label: '統計をクリア', description: 'オンにして保存するとリセット。トグルは自動でオフに戻ります' },
     diag: {
       loading: '時計から読み取り中…',
       today: '今日の点灯：A経路 {a} 回 · B経路 {b} 回',
       sleep: '前回の睡眠中の点灯：{n} 回',
-      pause: '深睡眠停止：{s} → {e}',
-      pauseLive: '継続中',
-      pauseNone: '深睡眠停止：記録なし',
       last8: '最近8回のトリガー（新しい順）：',
       none: '（記録なし）',
       updated: 'データ更新 {t}'
@@ -588,17 +563,11 @@ var I18N = {
       label: '스마트 손목 들기 라이트'
     },
     RaiseSensitivity: { label: '점등 모드', options: ['서기·앉기', '서기·앉기·눕기'] },
-    SleepPause: {
-      label: '깊은 수면 시 일시중지'
-    },
     DiagClear: { label: '통계 지우기', description: '켜고 저장하면 초기화됩니다. 토글은 자동으로 꺼집니다' },
     diag: {
       loading: '시계에서 읽는 중…',
       today: '오늘 점등: 경로 A {a}회 · 경로 B {b}회',
       sleep: '최근 수면 중 점등: {n}회',
-      pause: '깊은 수면 일시중지: {s} → {e}',
-      pauseLive: '진행 중',
-      pauseNone: '깊은 수면 일시중지: 기록 없음',
       last8: '최근 8회 트리거(최신순):',
       none: '(기록 없음)',
       updated: '데이터 업데이트 {t}'
@@ -707,17 +676,11 @@ var I18N = {
       label: 'Smart Raise Light'
     },
     RaiseSensitivity: { label: 'Hebemodus', options: ['Stehen & Sitzen', 'Stehen, Sitzen & Liegen'] },
-    SleepPause: {
-      label: 'Pause im Tiefschlaf'
-    },
     DiagClear: { label: 'Statistik löschen', description: 'Einschalten und speichern zum Zurücksetzen; der Schalter stellt sich zurück' },
     diag: {
       loading: 'Von der Uhr lesen…',
       today: 'Lichter heute: Pfad A {a} · Pfad B {b}',
       sleep: 'Lichter im letzten Schlaf: {n}',
-      pause: 'Tiefschlaf-Pause: {s} → {e}',
-      pauseLive: 'läuft',
-      pauseNone: 'Tiefschlaf-Pause: noch kein Eintrag',
       last8: 'Letzte 8 Auslösungen (neueste zuerst):',
       none: '(noch keine)',
       updated: 'Datenstand {t}'
@@ -828,17 +791,11 @@ var I18N = {
       label: 'Éclairage intelligent au poignet'
     },
     RaiseSensitivity: { label: 'Mode de lever', options: ['Debout & assis', 'Debout, assis & allongé'] },
-    SleepPause: {
-      label: 'Pause en sommeil profond'
-    },
     DiagClear: { label: 'Effacer les statistiques', description: 'Activez puis enregistrez pour remettre à zéro ; l\'interrupteur se réinitialise' },
     diag: {
       loading: 'Lecture depuis la montre…',
       today: 'Éclairages aujourd\'hui : voie A {a} · voie B {b}',
       sleep: 'Éclairages pendant le dernier sommeil : {n}',
-      pause: 'Pause sommeil profond : {s} → {e}',
-      pauseLive: 'en cours',
-      pauseNone: 'Pause sommeil profond : aucun enregistrement',
       last8: '8 dernières activations (plus récentes) :',
       none: '(aucune)',
       updated: 'Données mises à jour à {t}'
@@ -947,17 +904,11 @@ var I18N = {
       label: 'Luz inteligente al girar la muñeca'
     },
     RaiseSensitivity: { label: 'Modo de elevación', options: ['De pie y sentado', 'De pie, sentado y tumbado'] },
-    SleepPause: {
-      label: 'Pausa en sueño profundo'
-    },
     DiagClear: { label: 'Borrar estadísticas', description: 'Actívalo y guarda para reiniciar; el interruptor se restablece solo' },
     diag: {
       loading: 'Leyendo del reloj…',
       today: 'Luces hoy: vía A {a} · vía B {b}',
       sleep: 'Luces durante el último sueño: {n}',
-      pause: 'Pausa por sueño profundo: {s} → {e}',
-      pauseLive: 'en curso',
-      pauseNone: 'Pausa por sueño profundo: sin registros',
       last8: 'Últimas 8 activaciones (más recientes):',
       none: '(ninguna)',
       updated: 'Datos actualizados a las {t}'
@@ -1066,17 +1017,11 @@ var I18N = {
       label: 'Luce intelligente al polso'
     },
     RaiseSensitivity: { label: 'Modalità di sollevamento', options: ['In piedi e seduti', 'In piedi, seduti e sdraiati'] },
-    SleepPause: {
-      label: 'Pausa nel sonno profondo'
-    },
     DiagClear: { label: 'Cancella statistiche', description: 'Attiva e salva per azzerare; l\'interruttore si reimposta da solo' },
     diag: {
       loading: 'Lettura dall\'orologio…',
       today: 'Accensioni oggi: percorso A {a} · percorso B {b}',
       sleep: 'Accensioni durante l\'ultimo sonno: {n}',
-      pause: 'Pausa sonno profondo: {s} → {e}',
-      pauseLive: 'in corso',
-      pauseNone: 'Pausa sonno profondo: nessuna registrazione',
       last8: 'Ultime 8 attivazioni (dalla più recente):',
       none: '(nessuna)',
       updated: 'Dati aggiornati alle {t}'
@@ -1185,17 +1130,11 @@ var I18N = {
       label: 'Luz inteligente ao levantar o pulso'
     },
     RaiseSensitivity: { label: 'Modo de levantar', options: ['Em pé e sentado', 'Em pé, sentado e deitado'] },
-    SleepPause: {
-      label: 'Pausa em sono profundo'
-    },
     DiagClear: { label: 'Limpar estatísticas', description: 'Ative e guarde para repor; o interruptor repõe-se automaticamente' },
     diag: {
       loading: 'A ler do relógio…',
       today: 'Luzes hoje: via A {a} · via B {b}',
       sleep: 'Luzes durante o último sono: {n}',
-      pause: 'Pausa em sono profundo: {s} → {e}',
-      pauseLive: 'em curso',
-      pauseNone: 'Pausa em sono profundo: sem registos',
       last8: 'Últimas 8 ativações (mais recentes):',
       none: '(nenhuma)',
       updated: 'Dados atualizados às {t}'
@@ -1304,17 +1243,11 @@ var I18N = {
       label: 'Slimme polslicht'
     },
     RaiseSensitivity: { label: 'Hefmodus', options: ['Staan & zitten', 'Staan, zitten & liggen'] },
-    SleepPause: {
-      label: 'Pauze bij diepe slaap'
-    },
     DiagClear: { label: 'Statistieken wissen', description: 'Zet aan en sla op om te wissen; de schakelaar reset zichzelf' },
     diag: {
       loading: 'Van horloge lezen…',
       today: 'Lichten vandaag: pad A {a} · pad B {b}',
       sleep: 'Lichten tijdens laatste slaap: {n}',
-      pause: 'Diepe-slaap-pauze: {s} → {e}',
-      pauseLive: 'lopend',
-      pauseNone: 'Diepe-slaap-pauze: nog geen registratie',
       last8: 'Laatste 8 activeringen (nieuwste eerst):',
       none: '(nog geen)',
       updated: 'Gegevens bijgewerkt om {t}'
@@ -1423,17 +1356,11 @@ var I18N = {
       label: 'Умная подсветка при взгляде'
     },
     RaiseSensitivity: { label: 'Режим подъёма', options: ['Стоя и сидя', 'Стоя, сидя и лёжа'] },
-    SleepPause: {
-      label: 'Пауза в глубоком сне'
-    },
     DiagClear: { label: 'Очистить статистику', description: 'Включите и сохраните для сброса; переключатель вернётся сам' },
     diag: {
       loading: 'Чтение с часов…',
       today: 'Срабатываний сегодня: путь A {a} · путь B {b}',
       sleep: 'Срабатываний за последний сон: {n}',
-      pause: 'Пауза в глубоком сне: {s} → {e}',
-      pauseLive: 'идёт',
-      pauseNone: 'Пауза в глубоком сне: записей нет',
       last8: 'Последние 8 срабатываний (сначала новые):',
       none: '(пока нет)',
       updated: 'Данные обновлены в {t}'
@@ -1542,17 +1469,11 @@ var I18N = {
       label: 'Älykäs ranteen kääntövalo'
     },
     RaiseSensitivity: { label: 'Nostotila', options: ['Seisten & istuen', 'Seisten, istuen & maaten'] },
-    SleepPause: {
-      label: 'Tauko syvässä unessa'
-    },
     DiagClear: { label: 'Tyhjennä tilastot', description: 'Laita päälle ja tallenna nollataksesi; kytkin palautuu itsestään' },
     diag: {
       loading: 'Luetaan kellosta…',
       today: 'Sytytykset tänään: polku A {a} · polku B {b}',
       sleep: 'Sytytykset viime unen aikana: {n}',
-      pause: 'Syvän unen tauko: {s} → {e}',
-      pauseLive: 'käynnissä',
-      pauseNone: 'Syvän unen tauko: ei merkintöjä',
       last8: 'Viimeisimmät 8 laukaisua (uusin ensin):',
       none: '(ei vielä)',
       updated: 'Tiedot päivitetty {t}'
@@ -1661,17 +1582,11 @@ var I18N = {
       label: 'Inteligentne podświetlenie nadgarstka'
     },
     RaiseSensitivity: { label: 'Tryb uniesienia', options: ['Stojąc i siedząc', 'Stojąc, siedząc i leżąc'] },
-    SleepPause: {
-      label: 'Pauza w głębokim śnie'
-    },
     DiagClear: { label: 'Wyczyść statystyki', description: 'Włącz i zapisz, aby wyzerować; przełącznik sam się zresetuje' },
     diag: {
       loading: 'Odczyt z zegarka…',
       today: 'Włączenia dziś: ścieżka A {a} · ścieżka B {b}',
       sleep: 'Włączenia podczas ostatniego snu: {n}',
-      pause: 'Pauza w głębokim śnie: {s} → {e}',
-      pauseLive: 'trwa',
-      pauseNone: 'Pauza w głębokim śnie: brak zapisów',
       last8: 'Ostatnie 8 aktywacji (od najnowszej):',
       none: '(brak)',
       updated: 'Dane zaktualizowano o {t}'

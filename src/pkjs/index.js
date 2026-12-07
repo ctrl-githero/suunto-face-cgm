@@ -145,12 +145,6 @@ var clayConfig = [
         defaultValue: false,
         label: '勿扰时段不亮'
       },
-      {
-        type: 'toggle',
-        messageKey: 'SleepPause',
-        defaultValue: true,
-        label: '深睡暂停'
-      }
     ]
   },
   {
@@ -529,13 +523,6 @@ function customClayFn() {
                       (s.en.RaiseSensitivity && s.en.RaiseSensitivity.options) || [];
       line(fillT(dg('today'), { a: snap.todayA || 0, b: snap.todayB || 0 }));
       line(fillT(dg('sleep'), { n: snap.sleepLast || 0 }));
-      if (snap.pauseStart) {
-        var end = (snap.pauseEnd && snap.pauseEnd >= snap.pauseStart)
-          ? fmtDiagTs(snap.pauseEnd) : dg('pauseLive');
-        line(fillT(dg('pause'), { s: fmtDiagTs(snap.pauseStart), e: end }));
-      } else {
-        line(dg('pauseNone'));
-      }
       line(dg('last8'));
       var evs = String(snap.events || '').split(';').filter(function(x) { return x.length > 0; });
       if (evs.length === 0) {
