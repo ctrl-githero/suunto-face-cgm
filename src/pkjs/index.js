@@ -379,6 +379,12 @@ var clayConfig = [
         defaultValue: '诊断'
       },
       {
+        type: 'toggle',
+        messageKey: 'DiagEnabled',
+        defaultValue: false,
+        label: '诊断页'
+      },
+      {
         type: 'text',
         id: 'DiagBody',
         defaultValue: '…'
@@ -530,6 +536,12 @@ function customClayFn() {
       } else {
         evs.forEach(function(evStr) {
           var parts = evStr.split(',');
+          if (parts[1] === '3') {
+            // v0.9.31: Quiet Time gate suppression (respect toggle, live API value)
+            var qb = parseInt(parts[2] || '0', 10);
+            line(parts[0] + ' · Q · respect=' + ((qb & 2) ? 1 : 0) + ',qt_active=' + ((qb & 1) ? 1 : 0));
+            return;
+          }
           var path = parts[1] === '2' ? 'R' : (parts[1] === '1' ? 'B' : 'A');
           var si = parseInt(parts[2] || '0', 10);
           if (si < 0) { si = 0; }
@@ -662,6 +674,21 @@ function customClayFn() {
     langItem.on('change', function() {
       applyLang(langItem.get() || 'zh');
     });
+    // v0.9.31: diagnostics master switch (default OFF) — when off, the
+    // diagnostics body/clear rows are hidden and pkjs never fetches stats.
+    var diagEnItem = clayConfig.getItemByMessageKey('DiagEnabled');
+    function syncDiagVisibility() {
+      var on = diagEnItem && diagEnItem.get();
+      var ids = ['DiagBody', 'DiagClear'];
+      for (var di = 0; di < ids.length; di++) {
+        var it = clayConfig.getItemById(ids[di]) || clayConfig.getItemByMessageKey(ids[di]);
+        if (it && it.$element) { if (on) { it.$element.show(); } else { it.$element.hide(); } }
+      }
+    }
+    if (diagEnItem) {
+      syncDiagVisibility();
+      diagEnItem.on('change', syncDiagVisibility);
+    }
     // Diagnostics clear toggle auto-resets every build: turning it on and
     // saving clears the watch counters, and it comes back off next time.
     var diagClearItem = clayConfig.getItemByMessageKey('DiagClear');
@@ -692,9 +719,11 @@ Pebble.addEventListener('showConfiguration', function() {
   var isRound = info && (info.platform === 'gabbro' || info.platform === 'chalk');
   var saved = {};
   try { saved = JSON.parse(localStorage.getItem('clay-settings')) || {}; } catch (e) {}
-  // Request fresh diagnostics FIRST; generate the page when the reply lands
-  // (900 ms fallback so the page still opens if the watch is unreachable).
-  requestDiagFromWatch();
+  var diagOn = !!saved.DiagEnabled;
+  // Diagnostics off (default): skip the watch roundtrip and open immediately.
+  // On: request fresh diagnostics FIRST; generate the page when the reply
+  // lands (900 ms fallback so the page still opens if the watch is gone).
+  if (diagOn) { requestDiagFromWatch(); }
   var opened = false;
   function openNow() {
     if (opened) { return; }
@@ -712,8 +741,8 @@ Pebble.addEventListener('showConfiguration', function() {
     };
     Pebble.openURL(clay.generateUrl());
   }
-  diagReplyCallback = openNow;
-  setTimeout(openNow, 900);
+  diagReplyCallback = diagOn ? openNow : null;
+  if (diagOn) { setTimeout(openNow, 900); } else { openNow(); }
 });
 
 Pebble.addEventListener('webviewclosed', function(e) {
@@ -1131,7 +1160,10 @@ Pebble.addEventListener('ready', function() {
 Pebble.addEventListener('appmessage', function(e) {
   if (e.payload && e.payload.TempRequest) {
     refreshWeatherIfNeeded();
-    requestDiagFromWatch();
+    // v0.9.31: only piggyback a diagnostics refresh when the user enabled it
+    var saved2 = {};
+    try { saved2 = JSON.parse(localStorage.getItem('clay-settings')) || {}; } catch (e2) {}
+    if (saved2.DiagEnabled) { requestDiagFromWatch(); }
   }
   if (e.payload && typeof e.payload.DiagTodayA !== 'undefined') {
     diagSnapshot = {

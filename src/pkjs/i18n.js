@@ -28,6 +28,7 @@ function makeLocale(cfg) {
     ViewAngle: cfg.ViewAngle,
     LowerOff: cfg.LowerOff,
     RespectQuietTime: cfg.RespectQuietTime,
+    DiagEnabled: cfg.DiagEnabled,
     DiagClear: cfg.DiagClear,
     diag: cfg.diag,
     Blink: cfg.Blink,
@@ -111,6 +112,7 @@ var I18N = {
       label: '智能抬腕亮屏'
     },
     RaiseSensitivity: { label: '抬腕模式', options: ['站坐', '站坐+躺姿'] },
+    DiagEnabled: { label: '诊断页' },
     DiagClear: { label: '清除统计', description: '打开并保存后清零；开关会自动复位' },
     diag: {
       loading: '正在从手表读取…',
@@ -224,6 +226,7 @@ var I18N = {
       label: '智慧抬腕亮屏'
     },
     RaiseSensitivity: { label: '抬腕模式', options: ['站坐', '站坐+躺姿'] },
+    DiagEnabled: { label: '診斷頁' },
     DiagClear: { label: '清除統計', description: '打開並儲存後清零；開關會自動復位' },
     diag: {
       loading: '正在從手錶讀取…',
@@ -337,6 +340,7 @@ var I18N = {
       label: 'Smart Raise Light'
     },
     RaiseSensitivity: { label: 'Raise Mode', options: ['Stand & Sit', 'Stand, Sit & Lying'] },
+    DiagEnabled: { label: 'Diagnostics' },
     DiagClear: { label: 'Clear statistics', description: 'Turn on and save to reset; the toggle resets itself' },
     diag: {
       loading: 'Reading from watch…',
@@ -450,6 +454,7 @@ var I18N = {
       label: 'スマート手首上げライト'
     },
     RaiseSensitivity: { label: '点灯モード', options: ['立ち・座り', '立ち・座り・寝姿'] },
+    DiagEnabled: { label: '診断ページ' },
     DiagClear: { label: '統計をクリア', description: 'オンにして保存するとリセット。トグルは自動でオフに戻ります' },
     diag: {
       loading: '時計から読み取り中…',
@@ -563,6 +568,7 @@ var I18N = {
       label: '스마트 손목 들기 라이트'
     },
     RaiseSensitivity: { label: '점등 모드', options: ['서기·앉기', '서기·앉기·눕기'] },
+    DiagEnabled: { label: '진단' },
     DiagClear: { label: '통계 지우기', description: '켜고 저장하면 초기화됩니다. 토글은 자동으로 꺼집니다' },
     diag: {
       loading: '시계에서 읽는 중…',
@@ -676,6 +682,7 @@ var I18N = {
       label: 'Smart Raise Light'
     },
     RaiseSensitivity: { label: 'Hebemodus', options: ['Stehen & Sitzen', 'Stehen, Sitzen & Liegen'] },
+    DiagEnabled: { label: 'Diagnose' },
     DiagClear: { label: 'Statistik löschen', description: 'Einschalten und speichern zum Zurücksetzen; der Schalter stellt sich zurück' },
     diag: {
       loading: 'Von der Uhr lesen…',
@@ -791,6 +798,7 @@ var I18N = {
       label: 'Éclairage intelligent au poignet'
     },
     RaiseSensitivity: { label: 'Mode de lever', options: ['Debout & assis', 'Debout, assis & allongé'] },
+    DiagEnabled: { label: 'Diagnostics' },
     DiagClear: { label: 'Effacer les statistiques', description: 'Activez puis enregistrez pour remettre à zéro ; l\'interrupteur se réinitialise' },
     diag: {
       loading: 'Lecture depuis la montre…',
@@ -904,6 +912,7 @@ var I18N = {
       label: 'Luz inteligente al girar la muñeca'
     },
     RaiseSensitivity: { label: 'Modo de elevación', options: ['De pie y sentado', 'De pie, sentado y tumbado'] },
+    DiagEnabled: { label: 'Diagnóstico' },
     DiagClear: { label: 'Borrar estadísticas', description: 'Actívalo y guarda para reiniciar; el interruptor se restablece solo' },
     diag: {
       loading: 'Leyendo del reloj…',
@@ -1017,6 +1026,7 @@ var I18N = {
       label: 'Luce intelligente al polso'
     },
     RaiseSensitivity: { label: 'Modalità di sollevamento', options: ['In piedi e seduti', 'In piedi, seduti e sdraiati'] },
+    DiagEnabled: { label: 'Diagnostica' },
     DiagClear: { label: 'Cancella statistiche', description: 'Attiva e salva per azzerare; l\'interruttore si reimposta da solo' },
     diag: {
       loading: 'Lettura dall\'orologio…',
@@ -1130,6 +1140,7 @@ var I18N = {
       label: 'Luz inteligente ao levantar o pulso'
     },
     RaiseSensitivity: { label: 'Modo de levantar', options: ['Em pé e sentado', 'Em pé, sentado e deitado'] },
+    DiagEnabled: { label: 'Diagnóstico' },
     DiagClear: { label: 'Limpar estatísticas', description: 'Ative e guarde para repor; o interruptor repõe-se automaticamente' },
     diag: {
       loading: 'A ler do relógio…',
@@ -1243,6 +1254,7 @@ var I18N = {
       label: 'Slimme polslicht'
     },
     RaiseSensitivity: { label: 'Hefmodus', options: ['Staan & zitten', 'Staan, zitten & liggen'] },
+    DiagEnabled: { label: 'Diagnostiek' },
     DiagClear: { label: 'Statistieken wissen', description: 'Zet aan en sla op om te wissen; de schakelaar reset zichzelf' },
     diag: {
       loading: 'Van horloge lezen…',
@@ -1356,6 +1368,7 @@ var I18N = {
       label: 'Умная подсветка при взгляде'
     },
     RaiseSensitivity: { label: 'Режим подъёма', options: ['Стоя и сидя', 'Стоя, сидя и лёжа'] },
+    DiagEnabled: { label: 'Диагностика' },
     DiagClear: { label: 'Очистить статистику', description: 'Включите и сохраните для сброса; переключатель вернётся сам' },
     diag: {
       loading: 'Чтение с часов…',
@@ -1469,6 +1482,7 @@ var I18N = {
       label: 'Älykäs ranteen kääntövalo'
     },
     RaiseSensitivity: { label: 'Nostotila', options: ['Seisten & istuen', 'Seisten, istuen & maaten'] },
+    DiagEnabled: { label: 'Diagnostiikka' },
     DiagClear: { label: 'Tyhjennä tilastot', description: 'Laita päälle ja tallenna nollataksesi; kytkin palautuu itsestään' },
     diag: {
       loading: 'Luetaan kellosta…',
@@ -1582,6 +1596,7 @@ var I18N = {
       label: 'Inteligentne podświetlenie nadgarstka'
     },
     RaiseSensitivity: { label: 'Tryb uniesienia', options: ['Stojąc i siedząc', 'Stojąc, siedząc i leżąc'] },
+    DiagEnabled: { label: 'Diagnostyka' },
     DiagClear: { label: 'Wyczyść statystyki', description: 'Włącz i zapisz, aby wyzerować; przełącznik sam się zresetuje' },
     diag: {
       loading: 'Odczyt z zegarka…',

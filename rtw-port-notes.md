@@ -173,3 +173,40 @@ Path R 移植自 [lucaboox/pebble-raise-to-wake](https://github.com/lucaboox/peb
 
 - 床沿垂臂 (|y|≈1000, z 中段) 落进 UPRIGHT_VIEW 的 Y[-1150,-530]×Z[-1100,+450]，从盒外休息位垂下去会被算作「朝向盒子的转动」而亮——RTW 原版逐比特一致地如此，宿主回放 (a)(b) 均复现；如真表不可接受，后续加垂臂守护（属功能变更，另行拍板）。
 - 夜间躺姿盒开时，z≥+600 的面朝下/俯卧姿势即视为观看区（RTW 设计，配合震颤门与 550mg 旋转门防误亮）。
+
+## 8. v0.9.31-rtw：诊断总开关 + 勿扰门可观测性（真表勿扰 bug 定案）
+
+### 8.1 诊断页总开关（Diagnostics，默认关）
+
+- 新 messageKey `DiagEnabled`(10050) / persist 48，默认 OFF。Clay 诊断区首行加开关；关时隐藏诊断正文与「清除统计」行（AFTER_BUILD `syncDiagVisibility`，页内切换即时生效），pkjs 跳过 DiagRequest 往返（设置页不再等 900 ms 回退直接打开）；天气周期也不再顺带刷新诊断快照。
+- 表端零开销：`diag_record_light` / `update_sleep_diag` 在开关关时直接返回（无 persist 写、无 Health 活动窥探）；Health 订阅保留（HRV 显示需要）。
+- 表盘页面轮换本无诊断页（页枚举仅 DATE/WEATHER/TREND/FIT），「诊断页」指 Clay 设置页的诊断区——此节按此语义实现。
+
+### 8.2 勿扰门真表 bug：审计结论 + 可观测性
+
+**现象**（jian 真表 0.9.30）：手机勿扰全触发项均未勾选，勿扰不可能生效；但 Clay 打开「勿扰时段不亮」后抬腕全灭，关掉恢复。
+
+**代码审计结论**（pi 逐行 + Muse 全仓复查，一致）：
+- `try_fire_smart_light` 门写法 `if (s_quiet_time && quiet_time_is_active()) return false;` 正确，与 RTW 原版 backlight_worker.c:203 同一写法；
+- 键接线正确：Clay `RespectQuietTime` ↔ messageKey ↔ persist 47，无串位； Clay 标签与键无错位；
+- 全仓仅 main.c 一处调用 `quiet_time_is_active()`，无本地桩/宏遮蔽；
+- 模拟器对照实验（API 诚实的 QT=false）：开关开 + 勿扰未生效 → 抬腕**正常亮**（用例 A 通过），证明接线在 API 正常时行为正确。
+- **定案：表端 `quiet_time_is_active()` 在手机 App 显示勿扰全关的情况下仍返回 true（表端勿扰状态卡住或固件 API 缺陷），代码无罪。**
+
+**可观测性**（本版落地）：
+- 勿扰门每次抑制开火写入诊断环：`path=3`（pkjs 显示为 `Q`），`ev_sens` 编码 bit1=尊重开关、bit0=当时 `quiet_time_is_active()` 返回值；显示形如 `MM-DD HH:mm · Q · respect=1,qt_active=1`；
+- 抑制时 APP_LOG `raise: blocked by QT gate (respect=.. qt_active=..)`；
+- 记录同样受诊断总开关约束（关时零开销）。
+- 「勿扰时段不亮」开关**保留不删**——待 jian 在手表端手动开/关一次勿扰做状态复位测试后再定去留。
+
+### 8.3 验收用例状态
+
+| 用例 | 结果 |
+|---|---|
+| 开关关 → 恒亮 | ✓ 模拟器（`raise: light fired`） |
+| 开关开 + 勿扰未生效 → 必须亮 | ✓ 模拟器（无 blocked 日志，正常点亮） |
+| 开关开 + 勿扰生效 → 不亮 | ⏳ 模拟器无法强制 QT 生效；真表协议：手表端手动开勿扰 → 抬腕应灭且诊断环出现 `Q · respect=1,qt_active=1`；手动关勿扰后再抬腕 → 若 qt_active 仍为 1 即坐实表端状态卡住 |
+
+### 8.4 回归
+
+双平台 0 错 0 新警；emery 冷启动 init 行含 `diag=0` 默认关 ✓、开关持久化重装后 `diag=1` ✓、抬腕不受诊断开关影响 ✓；敲击翻页 ✓；gabbro 安装 ✓；pkjs `node --check` ✓；i18n 14 locale 含 DiagEnabled ✓。rtw_path.c 未动。
