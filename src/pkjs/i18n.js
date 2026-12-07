@@ -28,9 +28,6 @@ function makeLocale(cfg) {
     ViewAngle: cfg.ViewAngle,
     LowerOff: cfg.LowerOff,
     RespectQuietTime: cfg.RespectQuietTime,
-    DiagEnabled: cfg.DiagEnabled,
-    DiagClear: cfg.DiagClear,
-    diag: cfg.diag,
     Blink: cfg.Blink,
     Top1: tops.Top1,
     Top2: tops.Top2,
@@ -75,7 +72,6 @@ var I18N = {
     submit: '保存',
     sections: {
       SecRaise: '抬腕亮屏',
-      SecDiag: '诊断',
       SecAppearance: '外观',
       SecTopMid: '顶栏与主显示',
       SecBottom: '信息页与轮换',
@@ -112,16 +108,6 @@ var I18N = {
       label: '智能抬腕亮屏'
     },
     RaiseSensitivity: { label: '抬腕模式', options: ['站坐', '站坐+躺姿'] },
-    DiagEnabled: { label: '诊断页' },
-    DiagClear: { label: '清除统计', description: '打开并保存后清零；开关会自动复位' },
-    diag: {
-      loading: '正在从手表读取…',
-      today: '今日亮屏：A 路 {a} 次 · B 路 {b} 次',
-      sleep: '最近一次睡眠期间亮屏：{n} 次',
-      last8: '最近 8 次触发（新→旧）：',
-      none: '（暂无记录）',
-      updated: '数据更新于 {t}'
-    },
     ViewAngle: { label: '观看角度', options: ['标准', '偏低', '平放'] },
     LowerOff: { label: '放下熄灯', options: ['关', '立即', '3 秒', '5 秒', '8 秒'] },
     RespectQuietTime: { label: '勿扰时段不亮' },
@@ -189,7 +175,6 @@ var I18N = {
     submit: '儲存',
     sections: {
       SecRaise: '抬腕亮屏',
-      SecDiag: '診斷',
       SecAppearance: '外觀',
       SecTopMid: '頂欄與主顯示',
       SecBottom: '資訊頁與輪換',
@@ -226,16 +211,6 @@ var I18N = {
       label: '智慧抬腕亮屏'
     },
     RaiseSensitivity: { label: '抬腕模式', options: ['站坐', '站坐+躺姿'] },
-    DiagEnabled: { label: '診斷頁' },
-    DiagClear: { label: '清除統計', description: '打開並儲存後清零；開關會自動復位' },
-    diag: {
-      loading: '正在從手錶讀取…',
-      today: '今日亮屏：A 路 {a} 次 · B 路 {b} 次',
-      sleep: '最近一次睡眠期間亮屏：{n} 次',
-      last8: '最近 8 次觸發（新→舊）：',
-      none: '（暫無記錄）',
-      updated: '資料更新於 {t}'
-    },
     ViewAngle: { label: '觀看角度', options: ['標準', '偏低', '平放'] },
     LowerOff: { label: '放下熄燈', options: ['關', '立即', '3 秒', '5 秒', '8 秒'] },
     RespectQuietTime: { label: '勿擾時段不亮' },
@@ -303,7 +278,6 @@ var I18N = {
     submit: 'Save',
     sections: {
       SecRaise: 'Raise to Wake',
-      SecDiag: 'Diagnostics',
       SecAppearance: 'Appearance',
       SecTopMid: 'Top Bar & Main Display',
       SecBottom: 'Info Pages & Rotation',
@@ -340,16 +314,6 @@ var I18N = {
       label: 'Smart Raise Light'
     },
     RaiseSensitivity: { label: 'Raise Mode', options: ['Stand & Sit', 'Stand, Sit & Lying'] },
-    DiagEnabled: { label: 'Diagnostics' },
-    DiagClear: { label: 'Clear statistics', description: 'Turn on and save to reset; the toggle resets itself' },
-    diag: {
-      loading: 'Reading from watch…',
-      today: 'Lights today: Path A {a} · Path B {b}',
-      sleep: 'Lights during last sleep: {n}',
-      last8: 'Last 8 activations (newest first):',
-      none: '(none yet)',
-      updated: 'Data updated at {t}'
-    },
     ViewAngle: { label: 'View Angle', options: ['Standard', 'Lower', 'Flat'] },
     LowerOff: { label: 'Lower-off', options: ['Off', 'Now', '3 s', '5 s', '8 s'] },
     RespectQuietTime: { label: 'Respect Quiet Time' },
@@ -417,7 +381,6 @@ var I18N = {
     submit: '保存',
     sections: {
       SecRaise: '手首を上げて点灯',
-      SecDiag: '診断',
       SecAppearance: '外観',
       SecTopMid: '上部バー・メイン表示',
       SecBottom: '情報ページ・切替',
@@ -454,16 +417,6 @@ var I18N = {
       label: 'スマート手首上げライト'
     },
     RaiseSensitivity: { label: '点灯モード', options: ['立ち・座り', '立ち・座り・寝姿'] },
-    DiagEnabled: { label: '診断ページ' },
-    DiagClear: { label: '統計をクリア', description: 'オンにして保存するとリセット。トグルは自動でオフに戻ります' },
-    diag: {
-      loading: '時計から読み取り中…',
-      today: '今日の点灯：A経路 {a} 回 · B経路 {b} 回',
-      sleep: '前回の睡眠中の点灯：{n} 回',
-      last8: '最近8回のトリガー（新しい順）：',
-      none: '（記録なし）',
-      updated: 'データ更新 {t}'
-    },
     ViewAngle: { label: '視認角度', options: ['標準', '低め', '平置き'] },
     LowerOff: { label: '放下で消灯', options: ['オフ', 'すぐ', '3秒', '5秒', '8秒'] },
     RespectQuietTime: { label: 'おやすみ時間は点灯しない' },
@@ -531,7 +484,6 @@ var I18N = {
     submit: '저장',
     sections: {
       SecRaise: '손목 들어 켜기',
-      SecDiag: '진단',
       SecAppearance: '외관',
       SecTopMid: '상단 바 및 메인 표시',
       SecBottom: '정보 페이지 및 전환',
@@ -568,16 +520,6 @@ var I18N = {
       label: '스마트 손목 들기 라이트'
     },
     RaiseSensitivity: { label: '점등 모드', options: ['서기·앉기', '서기·앉기·눕기'] },
-    DiagEnabled: { label: '진단' },
-    DiagClear: { label: '통계 지우기', description: '켜고 저장하면 초기화됩니다. 토글은 자동으로 꺼집니다' },
-    diag: {
-      loading: '시계에서 읽는 중…',
-      today: '오늘 점등: 경로 A {a}회 · 경로 B {b}회',
-      sleep: '최근 수면 중 점등: {n}회',
-      last8: '최근 8회 트리거(최신순):',
-      none: '(기록 없음)',
-      updated: '데이터 업데이트 {t}'
-    },
     ViewAngle: { label: '보기 각도', options: ['표준', '낮음', '평평'] },
     LowerOff: { label: '내리면 끄기', options: ['끔', '즉시', '3초', '5초', '8초'] },
     RespectQuietTime: { label: '방해금지 중 점등 안 함' },
@@ -645,7 +587,6 @@ var I18N = {
     submit: 'Speichern',
     sections: {
       SecRaise: 'Handgelenk anheben',
-      SecDiag: 'Diagnose',
       SecAppearance: 'Darstellung',
       SecTopMid: 'Obere Leiste & Hauptanzeige',
       SecBottom: 'Infoseiten & Wechsel',
@@ -682,16 +623,6 @@ var I18N = {
       label: 'Smart Raise Light'
     },
     RaiseSensitivity: { label: 'Hebemodus', options: ['Stehen & Sitzen', 'Stehen, Sitzen & Liegen'] },
-    DiagEnabled: { label: 'Diagnose' },
-    DiagClear: { label: 'Statistik löschen', description: 'Einschalten und speichern zum Zurücksetzen; der Schalter stellt sich zurück' },
-    diag: {
-      loading: 'Von der Uhr lesen…',
-      today: 'Lichter heute: Pfad A {a} · Pfad B {b}',
-      sleep: 'Lichter im letzten Schlaf: {n}',
-      last8: 'Letzte 8 Auslösungen (neueste zuerst):',
-      none: '(noch keine)',
-      updated: 'Datenstand {t}'
-    },
     ViewAngle: { label: 'Blickwinkel', options: ['Standard', 'Niedriger', 'Flach'] },
     LowerOff: { label: 'Absenken aus', options: ['Aus', 'Sofort', '3 s', '5 s', '8 s'] },
     RespectQuietTime: { label: 'Bei Ruhezeit nicht leuchten' },
@@ -761,7 +692,6 @@ var I18N = {
     raiseSensInfo2: 'Agressive : s\'allume au moindre lever de poignet ; les mouvements de bras peuvent aussi la déclencher.',
     sections: {
       SecRaise: 'Lever du poignet',
-      SecDiag: 'Diagnostic',
       SecAppearance: 'Apparence',
       SecTopMid: 'Barre supérieure & Affichage principal',
       SecBottom: 'Pages d’info & Rotation',
@@ -798,16 +728,6 @@ var I18N = {
       label: 'Éclairage intelligent au poignet'
     },
     RaiseSensitivity: { label: 'Mode de lever', options: ['Debout & assis', 'Debout, assis & allongé'] },
-    DiagEnabled: { label: 'Diagnostics' },
-    DiagClear: { label: 'Effacer les statistiques', description: 'Activez puis enregistrez pour remettre à zéro ; l\'interrupteur se réinitialise' },
-    diag: {
-      loading: 'Lecture depuis la montre…',
-      today: 'Éclairages aujourd\'hui : voie A {a} · voie B {b}',
-      sleep: 'Éclairages pendant le dernier sommeil : {n}',
-      last8: '8 dernières activations (plus récentes) :',
-      none: '(aucune)',
-      updated: 'Données mises à jour à {t}'
-    },
     ViewAngle: { label: 'Angle de vue', options: ['Standard', 'Bas', 'Plat'] },
     LowerOff: { label: 'Extinction au repos', options: ['Off', 'Immédiat', '3 s', '5 s', '8 s'] },
     RespectQuietTime: { label: 'Ne pas allumer en mode silencieux' },
@@ -875,7 +795,6 @@ var I18N = {
     submit: 'Guardar',
     sections: {
       SecRaise: 'Levantar la muñeca',
-      SecDiag: 'Diagnóstico',
       SecAppearance: 'Apariencia',
       SecTopMid: 'Barra superior y pantalla principal',
       SecBottom: 'Páginas de info y rotación',
@@ -912,16 +831,6 @@ var I18N = {
       label: 'Luz inteligente al girar la muñeca'
     },
     RaiseSensitivity: { label: 'Modo de elevación', options: ['De pie y sentado', 'De pie, sentado y tumbado'] },
-    DiagEnabled: { label: 'Diagnóstico' },
-    DiagClear: { label: 'Borrar estadísticas', description: 'Actívalo y guarda para reiniciar; el interruptor se restablece solo' },
-    diag: {
-      loading: 'Leyendo del reloj…',
-      today: 'Luces hoy: vía A {a} · vía B {b}',
-      sleep: 'Luces durante el último sueño: {n}',
-      last8: 'Últimas 8 activaciones (más recientes):',
-      none: '(ninguna)',
-      updated: 'Datos actualizados a las {t}'
-    },
     ViewAngle: { label: 'Ángulo de vista', options: ['Estándar', 'Bajo', 'Plano'] },
     LowerOff: { label: 'Apagar al bajar', options: ['No', 'Ahora', '3 s', '5 s', '8 s'] },
     RespectQuietTime: { label: 'No encender en modo no molestar' },
@@ -989,7 +898,6 @@ var I18N = {
     submit: 'Salva',
     sections: {
       SecRaise: 'Solleva il polso',
-      SecDiag: 'Diagnostica',
       SecAppearance: 'Aspetto',
       SecTopMid: 'Barra superiore e display principale',
       SecBottom: 'Pagine info e rotazione',
@@ -1026,16 +934,6 @@ var I18N = {
       label: 'Luce intelligente al polso'
     },
     RaiseSensitivity: { label: 'Modalità di sollevamento', options: ['In piedi e seduti', 'In piedi, seduti e sdraiati'] },
-    DiagEnabled: { label: 'Diagnostica' },
-    DiagClear: { label: 'Cancella statistiche', description: 'Attiva e salva per azzerare; l\'interruttore si reimposta da solo' },
-    diag: {
-      loading: 'Lettura dall\'orologio…',
-      today: 'Accensioni oggi: percorso A {a} · percorso B {b}',
-      sleep: 'Accensioni durante l\'ultimo sonno: {n}',
-      last8: 'Ultime 8 attivazioni (dalla più recente):',
-      none: '(nessuna)',
-      updated: 'Dati aggiornati alle {t}'
-    },
     ViewAngle: { label: 'Angolo di vista', options: ['Standard', 'Basso', 'Piatto'] },
     LowerOff: { label: 'Spegni abbassando', options: ['Off', 'Subito', '3 s', '5 s', '8 s'] },
     RespectQuietTime: { label: 'Non accendere in modalità silenziosa' },
@@ -1103,7 +1001,6 @@ var I18N = {
     submit: 'Salvar',
     sections: {
       SecRaise: 'Levantar o pulso',
-      SecDiag: 'Diagnóstico',
       SecAppearance: 'Aparência',
       SecTopMid: 'Barra superior e tela principal',
       SecBottom: 'Páginas de info e rotação',
@@ -1140,16 +1037,6 @@ var I18N = {
       label: 'Luz inteligente ao levantar o pulso'
     },
     RaiseSensitivity: { label: 'Modo de levantar', options: ['Em pé e sentado', 'Em pé, sentado e deitado'] },
-    DiagEnabled: { label: 'Diagnóstico' },
-    DiagClear: { label: 'Limpar estatísticas', description: 'Ative e guarde para repor; o interruptor repõe-se automaticamente' },
-    diag: {
-      loading: 'A ler do relógio…',
-      today: 'Luzes hoje: via A {a} · via B {b}',
-      sleep: 'Luzes durante o último sono: {n}',
-      last8: 'Últimas 8 ativações (mais recentes):',
-      none: '(nenhuma)',
-      updated: 'Dados atualizados às {t}'
-    },
     ViewAngle: { label: 'Ângulo de visão', options: ['Padrão', 'Baixo', 'Plano'] },
     LowerOff: { label: 'Desligar ao baixar', options: ['Off', 'Já', '3 s', '5 s', '8 s'] },
     RespectQuietTime: { label: 'Não acender em modo silencioso' },
@@ -1217,7 +1104,6 @@ var I18N = {
     submit: 'Opslaan',
     sections: {
       SecRaise: 'Pols omhoog',
-      SecDiag: 'Diagnostiek',
       SecAppearance: 'Weergave',
       SecTopMid: 'Bovenbalk & Hoofddisplay',
       SecBottom: 'Infopagina’s & Rotatie',
@@ -1254,16 +1140,6 @@ var I18N = {
       label: 'Slimme polslicht'
     },
     RaiseSensitivity: { label: 'Hefmodus', options: ['Staan & zitten', 'Staan, zitten & liggen'] },
-    DiagEnabled: { label: 'Diagnostiek' },
-    DiagClear: { label: 'Statistieken wissen', description: 'Zet aan en sla op om te wissen; de schakelaar reset zichzelf' },
-    diag: {
-      loading: 'Van horloge lezen…',
-      today: 'Lichten vandaag: pad A {a} · pad B {b}',
-      sleep: 'Lichten tijdens laatste slaap: {n}',
-      last8: 'Laatste 8 activeringen (nieuwste eerst):',
-      none: '(nog geen)',
-      updated: 'Gegevens bijgewerkt om {t}'
-    },
     ViewAngle: { label: 'Kijkhoek', options: ['Standaard', 'Lager', 'Vlak'] },
     LowerOff: { label: 'Uit bij neerleggen', options: ['Uit', 'Meteen', '3 s', '5 s', '8 s'] },
     RespectQuietTime: { label: 'Niet oplichten tijdens stille tijd' },
@@ -1331,7 +1207,6 @@ var I18N = {
     submit: 'Сохранить',
     sections: {
       SecRaise: 'Подъём запястья',
-      SecDiag: 'Диагностика',
       SecAppearance: 'Внешний вид',
       SecTopMid: 'Верхняя строка и главный экран',
       SecBottom: 'Инфо-страницы и смена',
@@ -1368,16 +1243,6 @@ var I18N = {
       label: 'Умная подсветка при взгляде'
     },
     RaiseSensitivity: { label: 'Режим подъёма', options: ['Стоя и сидя', 'Стоя, сидя и лёжа'] },
-    DiagEnabled: { label: 'Диагностика' },
-    DiagClear: { label: 'Очистить статистику', description: 'Включите и сохраните для сброса; переключатель вернётся сам' },
-    diag: {
-      loading: 'Чтение с часов…',
-      today: 'Срабатываний сегодня: путь A {a} · путь B {b}',
-      sleep: 'Срабатываний за последний сон: {n}',
-      last8: 'Последние 8 срабатываний (сначала новые):',
-      none: '(пока нет)',
-      updated: 'Данные обновлены в {t}'
-    },
     ViewAngle: { label: 'Угол обзора', options: ['Стандартный', 'Ниже', 'Плоско'] },
     LowerOff: { label: 'Гаснуть при опускании', options: ['Выкл', 'Сразу', '3 с', '5 с', '8 с'] },
     RespectQuietTime: { label: 'Не включать в режиме покоя' },
@@ -1445,7 +1310,6 @@ var I18N = {
     submit: 'Tallenna',
     sections: {
       SecRaise: 'Ranne ylös',
-      SecDiag: 'Diagnostiikka',
       SecAppearance: 'Ulkoasu',
       SecTopMid: 'Ylärivi ja päänäyttö',
       SecBottom: 'Tietosivut ja vaihto',
@@ -1482,16 +1346,6 @@ var I18N = {
       label: 'Älykäs ranteen kääntövalo'
     },
     RaiseSensitivity: { label: 'Nostotila', options: ['Seisten & istuen', 'Seisten, istuen & maaten'] },
-    DiagEnabled: { label: 'Diagnostiikka' },
-    DiagClear: { label: 'Tyhjennä tilastot', description: 'Laita päälle ja tallenna nollataksesi; kytkin palautuu itsestään' },
-    diag: {
-      loading: 'Luetaan kellosta…',
-      today: 'Sytytykset tänään: polku A {a} · polku B {b}',
-      sleep: 'Sytytykset viime unen aikana: {n}',
-      last8: 'Viimeisimmät 8 laukaisua (uusin ensin):',
-      none: '(ei vielä)',
-      updated: 'Tiedot päivitetty {t}'
-    },
     ViewAngle: { label: 'Katselukulma', options: ['Vakio', 'Matala', 'Litteä'] },
     LowerOff: { label: 'Sammuta laskiessa', options: ['Pois', 'Heti', '3 s', '5 s', '8 s'] },
     RespectQuietTime: { label: 'Ei sytytetä häiriöttömänä' },
@@ -1559,7 +1413,6 @@ var I18N = {
     submit: 'Zapisz',
     sections: {
       SecRaise: 'Uniesienie nadgarstka',
-      SecDiag: 'Diagnostyka',
       SecAppearance: 'Wygląd',
       SecTopMid: 'Górny pasek i główny ekran',
       SecBottom: 'Strony informacji i przełączanie',
@@ -1596,16 +1449,6 @@ var I18N = {
       label: 'Inteligentne podświetlenie nadgarstka'
     },
     RaiseSensitivity: { label: 'Tryb uniesienia', options: ['Stojąc i siedząc', 'Stojąc, siedząc i leżąc'] },
-    DiagEnabled: { label: 'Diagnostyka' },
-    DiagClear: { label: 'Wyczyść statystyki', description: 'Włącz i zapisz, aby wyzerować; przełącznik sam się zresetuje' },
-    diag: {
-      loading: 'Odczyt z zegarka…',
-      today: 'Włączenia dziś: ścieżka A {a} · ścieżka B {b}',
-      sleep: 'Włączenia podczas ostatniego snu: {n}',
-      last8: 'Ostatnie 8 aktywacji (od najnowszej):',
-      none: '(brak)',
-      updated: 'Dane zaktualizowano o {t}'
-    },
     ViewAngle: { label: 'Kąt widzenia', options: ['Standardowy', 'Niski', 'Płaski'] },
     LowerOff: { label: 'Gaś przy opuszczeniu', options: ['Wył.', 'Od razu', '3 s', '5 s', '8 s'] },
     RespectQuietTime: { label: 'Nie włączaj w czasie ciszy' },

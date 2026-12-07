@@ -56,15 +56,12 @@
 #define PERSIST_SMART_LIGHT 41
 #define PERSIST_RAISE_SENS 42
 
-// v0.9.28 diagnostics persist slot (see DiagState below)
-#define PERSIST_DIAG 44
-// v0.9.31: diagnostics master switch (default OFF = zero collection overhead)
-#define PERSIST_DIAG_ENABLED 48
+// v0.9.32: diagnostics feature removed; persist slots 44 (DiagState) and
+// 48 (DiagEnabled) are retired -- keep reserved, do not reuse.
 // v0.9.29 RTW port settings
 #define PERSIST_VIEW_ANGLE 45
 #define PERSIST_LOWER_OFF 46
 #define PERSIST_QUIET_TIME 47
-#define DIAG_MAGIC 0xD1A6028u
 
 enum { CELL_STEPS, CELL_HR, CELL_BATT, CELL_TEMP, CELL_DATE, CELL_NONE };
 enum { MID_TIME, MID_STEPS, MID_HR };
@@ -119,80 +116,6 @@ static AppTimer *s_lower_off_timer = NULL;
 static void mark_user_interaction(void);
 static void rtw_update_lying(void);
 
-// ---- v0.9.28 diagnostics (counters only; no detection-logic changes) ----
-typedef struct {
-  uint32_t magic;
-  int32_t today_a;        // today's lights via Path A
-  int32_t today_b;        // today's lights via Path B
-  int32_t today_day;      // epoch day of the today counters
-  int32_t sleep_cur;      // lights during the ongoing Health sleep session
-  int32_t sleep_last;     // lights during the last completed sleep session
-  uint32_t pause_start;   // last deep-sleep pause begin (epoch)
-  uint32_t pause_end;     // last deep-sleep pause end (epoch)
-  uint32_t ev_time[8];    // ring, newest at (ev_head-1)
-  uint8_t ev_path[8];     // 0=A, 1=B
-  uint8_t ev_sens[8];     // sensitivity tier at the time
-  uint8_t ev_head;        // next write index
-  uint8_t ev_n;           // valid entries (<=8)
-} DiagState;
-
-static DiagState s_diag;
-static bool s_diag_in_sleep = false;
-static bool s_diag_enabled = false;   // v0.9.31: default OFF (零开销)
-
-static void diag_save(void) {
-  persist_write_data(PERSIST_DIAG, &s_diag, sizeof(s_diag));
-}
-
-static void diag_clear(void) {
-  memset(&s_diag, 0, sizeof(s_diag));
-  s_diag.magic = DIAG_MAGIC;
-  diag_save();
-}
-
-static void diag_load(void) {
-  if (persist_read_data(PERSIST_DIAG, &s_diag, sizeof(s_diag)) != (int)sizeof(s_diag) ||
-      s_diag.magic != DIAG_MAGIC) {
-    memset(&s_diag, 0, sizeof(s_diag));
-    s_diag.magic = DIAG_MAGIC;
-  }
-}
-
-// Called ONLY where light_enable_interaction() actually fires. path: 0=A, 1=B.
-// v0.9.31 observability: log every fire SUPPRESSED by the Quiet Time gate,
-// with the live quiet_time_is_active() value at that moment (ring path=3,
-// ev_sens bit1=respect-toggle, bit0=qt_active).
-static void diag_record_qt_block(void) {
-  if (!s_diag_enabled) return;
-  int i = s_diag.ev_head;
-  s_diag.ev_time[i] = (uint32_t)time(NULL);
-  s_diag.ev_path[i] = 3;
-  s_diag.ev_sens[i] = (uint8_t)((s_quiet_time ? 2 : 0) |
-                                (quiet_time_is_active() ? 1 : 0));
-  s_diag.ev_head = (uint8_t)((i + 1) % 8);
-  if (s_diag.ev_n < 8) s_diag.ev_n++;
-  diag_save();
-}
-
-static void diag_record_light(int path) {
-  if (!s_diag_enabled) return;
-  time_t now = time(NULL);
-  int32_t day = (int32_t)(now / 86400);
-  if (day != s_diag.today_day) {
-    s_diag.today_day = day;
-    s_diag.today_a = 0;
-    s_diag.today_b = 0;
-  }
-  if (path == 0) s_diag.today_a++; else s_diag.today_b++;
-  if (s_diag_in_sleep) s_diag.sleep_cur++;
-  int i = s_diag.ev_head;
-  s_diag.ev_time[i] = (uint32_t)now;
-  s_diag.ev_path[i] = (uint8_t)path;
-  s_diag.ev_sens[i] = (uint8_t)s_raise_sens;
-  s_diag.ev_head = (uint8_t)((i + 1) % 8);
-  if (s_diag.ev_n < 8) s_diag.ev_n++;
-  diag_save();
-}
 enum { WX_STYLE_SOLID = 0, WX_STYLE_SWISS = 1, WX_STYLE_COUNT };
 enum { PAGE_DATE, PAGE_WEATHER, PAGE_TREND, PAGE_FIT, PAGE_COUNT };
 #define PAGE_NONE PAGE_COUNT
@@ -2159,11 +2082,10 @@ static void mark_user_interaction(void) {
   s_light_owned = false;   // user controls the light now; stop owning it
 }
 
-// Single fire point for Path R: Quiet Time check + ownership + diag.
+// Single fire point for Path R: Quiet Time check + ownership.
 // (Detection, cooldown, VIEWING latch and hysteresis all live in rtw_path.c.)
 static bool try_fire_smart_light(void) {
   if (s_quiet_time && quiet_time_is_active()) {
-    diag_record_qt_block();
     APP_LOG(APP_LOG_LEVEL_INFO, "raise: blocked by QT gate (respect=%d qt_active=%d)",
             (int)s_quiet_time, (int)quiet_time_is_active());
     return false;
@@ -2171,7 +2093,6 @@ static bool try_fire_smart_light(void) {
   cancel_lower_off_timer();
   s_light_owned = true;
   s_light_owned_ms = s_rtw_clock_ms;
-  diag_record_light(2);   // diag ring path: 2 = R (sole engine since v0.9.30)
   light_enable_interaction();
   APP_LOG(APP_LOG_LEVEL_INFO, "raise: light fired (RTW)");
   return true;
@@ -2338,33 +2259,6 @@ static void apply_tap_settings(void) {
   }
 }
 
-// Reply to a diagnostics request from the settings page: counters + pause
-// window + last-8 ring (events as one cstring "MM-DD HH:mm,path,sens;...").
-static void send_diag(void) {
-  char ev[160];
-  int off = 0;
-  ev[0] = '\0';
-  int n = s_diag.ev_n;
-  for (int k = 0; k < n && off < (int)sizeof(ev) - 24; k++) {
-    int idx = (s_diag.ev_head - 1 - k + 16) % 8;
-    time_t t = (time_t)s_diag.ev_time[idx];
-    struct tm *tmv = localtime(&t);
-    off += snprintf(ev + off, sizeof(ev) - off, "%02d-%02d %02d:%02d,%d,%d;",
-                    tmv->tm_mon + 1, tmv->tm_mday, tmv->tm_hour, tmv->tm_min,
-                    (int)s_diag.ev_path[idx], (int)s_diag.ev_sens[idx]);
-  }
-  DictionaryIterator *iter;
-  if (app_message_outbox_begin(&iter) == APP_MSG_OK) {
-    dict_write_int32(iter, MESSAGE_KEY_DiagTodayA, s_diag.today_a);
-    dict_write_int32(iter, MESSAGE_KEY_DiagTodayB, s_diag.today_b);
-    dict_write_int32(iter, MESSAGE_KEY_DiagSleepLast, s_diag.sleep_last);
-    dict_write_uint32(iter, MESSAGE_KEY_DiagPauseStart, s_diag.pause_start);
-    dict_write_uint32(iter, MESSAGE_KEY_DiagPauseEnd, s_diag.pause_end);
-    dict_write_cstring(iter, MESSAGE_KEY_DiagEvents, ev);
-    app_message_outbox_send();
-  }
-}
-
 static void request_weather(void) {
   DictionaryIterator *iter;
   if (app_message_outbox_begin(&iter) == APP_MSG_OK) {
@@ -2386,27 +2280,7 @@ static void battery_handler(BatteryChargeState state) {
   layer_mark_dirty(s_canvas);
 }
 
-// Diagnostics-only sleep tracking (v0.9.30: the deep-sleep PAUSE feature was
-// removed with the move to the pure RTW engine; RTW handles in-bed behavior
-// natively. Only the sleep-session light counter remains for the diag page).
-static void update_sleep_diag(void) {
-  if (!s_diag_enabled) return;
-  HealthActivityMask act = health_service_peek_current_activities();
-  bool in_sleep = (act & (HealthActivitySleep | HealthActivityRestfulSleep)) != 0;
-  if (in_sleep && !s_diag_in_sleep) {
-    s_diag.sleep_cur = 0;
-    diag_save();
-  } else if (!in_sleep && s_diag_in_sleep) {
-    s_diag.sleep_last = s_diag.sleep_cur;
-    diag_save();
-  }
-  s_diag_in_sleep = in_sleep;
-}
-
 static void health_handler(HealthEventType event, void *context) {
-  if (event == HealthEventSleepUpdate || event == HealthEventSignificantUpdate) {
-    update_sleep_diag();
-  }
   if (event == HealthEventHRVUpdate || event == HealthEventHeartRateUpdate) {
     if (s_canvas) layer_mark_dirty(s_canvas);
   }
@@ -2562,17 +2436,6 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   if ((tp = dict_find(iter, MESSAGE_KEY_RespectQuietTime))) {
     s_quiet_time = tuple_int(tp, s_quiet_time) ? true : false;
     persist_write_int(PERSIST_QUIET_TIME, s_quiet_time);
-  }
-  if (dict_find(iter, MESSAGE_KEY_DiagClear)) {
-    diag_clear();
-    send_diag();
-  }
-  if ((tp = dict_find(iter, MESSAGE_KEY_DiagEnabled))) {
-    s_diag_enabled = tuple_int(tp, s_diag_enabled) ? true : false;
-    persist_write_int(PERSIST_DIAG_ENABLED, s_diag_enabled);
-  }
-  if (dict_find(iter, MESSAGE_KEY_DiagRequest)) {
-    send_diag();
   }
   if ((tp = dict_find(iter, MESSAGE_KEY_ShowAlarm))) {
     int v = tuple_int(tp, s_show_alarm);
@@ -2839,12 +2702,6 @@ static void init(void) {
     load_persist_int(PERSIST_QUIET_TIME, &qt, 0, 1, 0);
     s_quiet_time = (qt != 0);
   }
-  {
-    int de = 0;
-    load_persist_int(PERSIST_DIAG_ENABLED, &de, 0, 1, 0);
-    s_diag_enabled = (de != 0);
-  }
-  diag_load();
   // Path R: RTW Normal mapping (420 mg rotation, 3-sample confirm)
   rtw_detector_init(&s_rtw, RTW_DEFAULT_CONFIRM_SAMPLES, RTW_ROTATION_TOTAL_MG);
   rtw_detector_set_view_angle(&s_rtw, (unsigned)s_view_angle);
@@ -2941,9 +2798,8 @@ static void init(void) {
     s_health_subscribed = true;
     health_service_set_hrv_sample_period(60);
   }
-  update_sleep_diag();
   apply_tap_settings();
-  APP_LOG(APP_LOG_LEVEL_INFO, "init: v0.9.31 smart=%d mode=%d angle=%d diag=%d", (int)s_smart_light, raise_mode(), s_view_angle, (int)s_diag_enabled);
+  APP_LOG(APP_LOG_LEVEL_INFO, "init: v0.9.32 smart=%d mode=%d angle=%d", (int)s_smart_light, raise_mode(), s_view_angle);
   if (s_bmode == BMODE_ROTATE && s_active_n > 1) {
     s_rot_timer = app_timer_register(rotate_interval_ms(), rotate_callback, NULL);
   }

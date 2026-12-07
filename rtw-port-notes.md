@@ -210,3 +210,45 @@ Path R 移植自 [lucaboox/pebble-raise-to-wake](https://github.com/lucaboox/peb
 ### 8.4 回归
 
 双平台 0 错 0 新警；emery 冷启动 init 行含 `diag=0` 默认关 ✓、开关持久化重装后 `diag=1` ✓、抬腕不受诊断开关影响 ✓；敲击翻页 ✓；gabbro 安装 ✓；pkjs `node --check` ✓；i18n 14 locale 含 DiagEnabled ✓。rtw_path.c 未动。
+
+## 9. v0.9.32：诊断功能整体移除（用户拍板）+ 设置保存偶发失效审计
+
+口径变更（2026-12-08）：诊断功能在发布版里整体取消。0.9.31 的计数标签错位修复（today_a/today_b 误标 A/B）随诊断移除一并作废——死代码不留，问题本身消失。**本版替换商店 0.9.31，按发布标准交付。**
+
+### 9.1 诊断移除清单
+
+- **表端（main.c）**：DiagState 结构、s_diag/s_diag_in_sleep/s_diag_enabled、diag_save/diag_clear/diag_load/diag_record_light/diag_record_qt_block、send_diag、update_sleep_diag 全部物理删除；inbox_received 的 DiagEnabled/DiagRequest/DiagClear 三个 handler 删除；init 的 diag_load 与 PERSIST_DIAG_ENABLED 加载删除；try_fire_smart_light 去掉 diag 调用（QT 门的 APP_LOG 观测行保留）。Health 订阅保留（HRV/HR 显示需要），health_handler 只剩 HRV/HR 重绘分支。
+- **持久化**：slot 44（DiagState）/ 48（DiagEnabled）退役保留占位、注释标注不可复用；旧机残留数据无害（不再读取）。
+- **messageKeys**：DiagRequest/DiagTodayA/DiagTodayB/DiagSleepLast/DiagPauseStart/DiagPauseEnd/DiagEvents/DiagClear/DiagEnabled 九键删除，编号前移——pkjs 与表端同包构建保持一致（同 0.9.30 先例）。
+- **pkjs**：Clay 诊断区（SecDiag/DiagEnabled/DiagBody/DiagClear）删除；renderDiag/diagDict/dg/fmtDiagTs/fillT、syncDiagVisibility、diagSnapshot/requestDiagFromWatch/900ms 回退、appmessage 的诊断快照与 TempRequest 顺带刷新全删；showConfiguration 恢复为即时开页。
+- **i18n**：14 语种的 SecDiag 节名、DiagEnabled/DiagClear 词条、diag 六串块全部删除；makeLocale 同步。每 locale 键数 32/32 对齐。
+
+### 9.2 设置保存偶发失效：inbox_received 全量应用链审计结论
+
+**现象**（真表两例）：Clay 保存后（开勿扰开关、开诊断开关各一例）抬腕一度全灭，再保存/重试一次即恢复。
+
+**审计方法**：逐个核对 inbox_received 全部 handler 对 R 引擎（RTW 订阅与状态机）的触达点，并检查推送内容/顺序依赖性。
+
+**结论：C 侧无缺陷——应用链本就幂等且与键序无关，不存在「依推送内容/顺序把 R 引擎弄到未订阅或状态陈旧、要等下一次推送才恢复」的路径。** 依据：
+
+1. 所有 handler 均为独立的 `dict_find` + 校验赋值 + persist，互不依赖键序；
+2. 引擎订阅唯一管理者 `apply_tap_settings()` 双向均有守卫（订阅 guarded by `!s_tap_subscribed`，退订 guarded by `!want_data`，HW tap 双向 guarded）；TapMode 与 SmartRaiseLight 两个 handler 都以当时的最终值调用它——同一条推送内后跑的那次调用必然拿到两个最终值，收敛正确；**相同内容的重推对引擎状态是可证明的 no-op**；
+3. RaiseSensitivity→rtw_update_lying、ViewAngle→rtw_detector_set_view_angle 均为纯参数写入，不重置状态机；
+4. 全文件除 deinit 外无其他 accel 退订点。
+
+**因此「再保存一次即恢复」在 C 侧无解——唯一自洽的解释是第一次推送未到达或未生效**（AppMessage 为尽力投递；pkjs 串行队列仅 1 次退避重试，失败后静默丢弃，仅在手机控制台留 `sendAppMessage failed`）。
+
+**两例的归因**：
+
+- **开勿扰开关例**：与 §8.2 定案同族——表端 `quiet_time_is_active()` 在手机 App 显示勿扰全关时仍可能卡住返 true（固件/表端状态问题，门代码与 RTW 原版 backlight_worker.c 逐字相同，代码无罪）；恢复来自关掉开关或勿扰状态复位。本版 QT 门的 APP_LOG（`raise: blocked by QT gate (respect=.. qt_active=..)`）保留，真表复查仍可直接观测。
+- **开诊断开关例**：DiagEnabled handler 仅 flag+persist，与引擎零耦合（已逐行确认）；该开关本身已随本版删除，对应表面不复存在。残余可能：推送丢失（同上），或 Clay localStorage 陈旧导致推送了非预期的 SmartRaiseLight=0（会退订/跳过引擎，重开页面后按预期值重推即恢复——与症状吻合但无法事后证实）。
+- **顺带核查**：webviewclosed 自定义发送路径已 `delete raw.Lang/raw.TrendFill` 再进 `prepareSettingsForAppMessage`，不存在 Lang 键未注册导致的 NaN-key 整包风险。
+
+**真表复现协议（如 0.9.32 后再发）**：保存设置前后挂 `pebble logs`；看 init 行（配置回读）、`raise: light fired (RTW)`、`raise: blocked by QT gate` 三类日志即可定位是未订阅、被门挡还是推送未到。
+
+### 9.3 回归（发布标准）
+
+- 双平台（emery+gabbro）构建 0 error、0 新增 warning（snprintf/RWX 为 SDK 既有噪音）；PBW 含 pebble-js-app.js，messageKeys 41 键。
+- emery 模拟器：重装 init 行 `init: v0.9.32 smart=1 mode=1 angle=0` ✓（无 diag 字段）；等模旋转抬腕注入 → `raise: light fired (RTW)` ✓；**推送含 RespectQuietTime=1 的全量设置后再次注入抬腕 → 仍正常开火** ✓（设置推送不杀伤引擎，与 9.2 审计互证）；截图 200×228 渲染正常 ✓。
+- `node --check` pkjs ✓；i18n 14 locale 解析通过、无 diag 残留 ✓；rtw_path.c 未动（rev15 逐比特一致）。
+- gabbro：随包构建产物就绪；真表侧载回归由 jian 按 §7.4 协议执行。

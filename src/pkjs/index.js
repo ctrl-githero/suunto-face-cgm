@@ -371,34 +371,6 @@ var clayConfig = [
     ]
   },
   {
-    type: 'section',
-    items: [
-      {
-        type: 'heading',
-        id: 'SecDiag',
-        defaultValue: '诊断'
-      },
-      {
-        type: 'toggle',
-        messageKey: 'DiagEnabled',
-        defaultValue: false,
-        label: '诊断页'
-      },
-      {
-        type: 'text',
-        id: 'DiagBody',
-        defaultValue: '…'
-      },
-      {
-        type: 'toggle',
-        messageKey: 'DiagClear',
-        defaultValue: false,
-        label: '清除统计',
-        description: '打开并保存后清零；开关会自动复位'
-      }
-    ]
-  },
-  {
     type: 'submit',
     id: 'Submit',
     defaultValue: '保存'
@@ -485,80 +457,6 @@ function customClayFn() {
     }
   }
 
-  // ---- v0.9.28 diagnostics rendering (snapshot passed via userData.diag) ----
-  function diagDict() {
-    var all = clayConfig.meta && clayConfig.meta.userData && clayConfig.meta.userData.i18n;
-    var en = (all && all.en) || {};
-    var dict = (all && all[currentLang]) || en;
-    return { d: dict, en: en };
-  }
-
-  function dg(key) {
-    var s = diagDict();
-    return pick((s.d.diag || {})[key], (s.en.diag || {})[key]) || '';
-  }
-
-  function fmtDiagTs(sec) {
-    if (!sec) { return ''; }
-    var dt = new Date(sec * 1000);
-    function p(n) { return (n < 10 ? '0' : '') + n; }
-    return p(dt.getMonth() + 1) + '-' + p(dt.getDate()) + ' ' +
-           p(dt.getHours()) + ':' + p(dt.getMinutes());
-  }
-
-  function fillT(tpl, map) {
-    var out = String(tpl || '');
-    Object.keys(map).forEach(function(k) {
-      out = out.split('{' + k + '}').join(String(map[k]));
-    });
-    return out;
-  }
-
-  function renderDiag() {
-    var item = clayConfig.getItemById('DiagBody');
-    if (!item || !item.$element || !item.$element[0]) { return; }
-    var el = item.$element[0];
-    var snap = clayConfig.meta && clayConfig.meta.userData && clayConfig.meta.userData.diag;
-    var html = '';
-    function line(txt) { html += '<div style="margin:2px 0">' + txt + '</div>'; }
-    if (!snap) {
-      line(dg('loading'));
-    } else {
-      var s = diagDict();
-      var sensNames = (s.d.RaiseSensitivity && s.d.RaiseSensitivity.options) ||
-                      (s.en.RaiseSensitivity && s.en.RaiseSensitivity.options) || [];
-      line(fillT(dg('today'), { a: snap.todayA || 0, b: snap.todayB || 0 }));
-      line(fillT(dg('sleep'), { n: snap.sleepLast || 0 }));
-      line(dg('last8'));
-      var evs = String(snap.events || '').split(';').filter(function(x) { return x.length > 0; });
-      if (evs.length === 0) {
-        line(dg('none'));
-      } else {
-        evs.forEach(function(evStr) {
-          var parts = evStr.split(',');
-          if (parts[1] === '3') {
-            // v0.9.31: Quiet Time gate suppression (respect toggle, live API value)
-            var qb = parseInt(parts[2] || '0', 10);
-            line(parts[0] + ' · Q · respect=' + ((qb & 2) ? 1 : 0) + ',qt_active=' + ((qb & 1) ? 1 : 0));
-            return;
-          }
-          var path = parts[1] === '2' ? 'R' : (parts[1] === '1' ? 'B' : 'A');
-          var si = parseInt(parts[2] || '0', 10);
-          if (si < 0) { si = 0; }
-          if (si >= sensNames.length) { si = sensNames.length - 1; }
-          var sens = sensNames[si] || parts[2] || '';
-          line(parts[0] + ' · ' + path + ' · ' + sens);
-        });
-      }
-      if (snap.fetchedAt) {
-        var ft = new Date(snap.fetchedAt);
-        var fp = function(n) { return (n < 10 ? '0' : '') + n; };
-        line(fillT(dg('updated'), { t: fp(ft.getHours()) + ':' + fp(ft.getMinutes()) }));
-      }
-    }
-    el.innerHTML = html;
-  }
-
   function applyLang(lang) {
     currentLang = lang || 'zh';
     var all = clayConfig.meta && clayConfig.meta.userData && clayConfig.meta.userData.i18n;
@@ -590,8 +488,6 @@ function customClayFn() {
       var secText = pick(dSecs[sid], enSecs[sid]);
       if (secHeading && secText) { secHeading.set(secText); }
     }
-    renderDiag();
-
     var keys = Object.keys(en);
     for (var k = 0; k < keys.length; k++) {
       var key = keys[k];
@@ -674,25 +570,6 @@ function customClayFn() {
     langItem.on('change', function() {
       applyLang(langItem.get() || 'zh');
     });
-    // v0.9.31: diagnostics master switch (default OFF) — when off, the
-    // diagnostics body/clear rows are hidden and pkjs never fetches stats.
-    var diagEnItem = clayConfig.getItemByMessageKey('DiagEnabled');
-    function syncDiagVisibility() {
-      var on = diagEnItem && diagEnItem.get();
-      var ids = ['DiagBody', 'DiagClear'];
-      for (var di = 0; di < ids.length; di++) {
-        var it = clayConfig.getItemById(ids[di]) || clayConfig.getItemByMessageKey(ids[di]);
-        if (it && it.$element) { if (on) { it.$element.show(); } else { it.$element.hide(); } }
-      }
-    }
-    if (diagEnItem) {
-      syncDiagVisibility();
-      diagEnItem.on('change', syncDiagVisibility);
-    }
-    // Diagnostics clear toggle auto-resets every build: turning it on and
-    // saving clears the watch counters, and it comes back off next time.
-    var diagClearItem = clayConfig.getItemByMessageKey('DiagClear');
-    if (diagClearItem) { diagClearItem.set(false); }
     // v0.9.29 migration: legacy sensitivity tier 2 (Aggressive) -> mode 1
     var modeItem = clayConfig.getItemByMessageKey('RaiseSensitivity');
     if (modeItem && String(modeItem.get()) === '2') { modeItem.set('1'); }
@@ -704,45 +581,21 @@ var clay = new Clay(clayConfig, customClayFn, {
   userData: { i18n: I18N }
 });
 
-// ---- v0.9.28 diagnostics snapshot: pkjs fetches from the watch and hands the
-// latest snapshot to the Clay page via userData.diag ----
-var diagSnapshot = null;
-try { diagSnapshot = JSON.parse(localStorage.getItem('diag-snapshot') || 'null'); } catch (e0) {}
-var diagReplyCallback = null;
-
-function requestDiagFromWatch() {
-  sendWatchMessage({ DiagRequest: 1 });
-}
-
 Pebble.addEventListener('showConfiguration', function() {
   var info = Pebble.getActiveWatchInfo && Pebble.getActiveWatchInfo();
   var isRound = info && (info.platform === 'gabbro' || info.platform === 'chalk');
   var saved = {};
   try { saved = JSON.parse(localStorage.getItem('clay-settings')) || {}; } catch (e) {}
-  var diagOn = !!saved.DiagEnabled;
-  // Diagnostics off (default): skip the watch roundtrip and open immediately.
-  // On: request fresh diagnostics FIRST; generate the page when the reply
-  // lands (900 ms fallback so the page still opens if the watch is gone).
-  if (diagOn) { requestDiagFromWatch(); }
-  var opened = false;
-  function openNow() {
-    if (opened) { return; }
-    opened = true;
-    diagReplyCallback = null;
-    clay.meta = {
-      activeWatchInfo: info,
-      accountToken: Pebble.getAccountToken ? Pebble.getAccountToken() : '',
-      watchToken: Pebble.getWatchToken ? Pebble.getWatchToken() : '',
-      userData: {
-        i18n: I18N,
-        diag: diagSnapshot,
-        isNewRound: Boolean(isRound && typeof saved.Top1 === 'undefined' && typeof saved.Top2 === 'undefined' && typeof saved.Top3 === 'undefined')
-      }
-    };
-    Pebble.openURL(clay.generateUrl());
-  }
-  diagReplyCallback = diagOn ? openNow : null;
-  if (diagOn) { setTimeout(openNow, 900); } else { openNow(); }
+  clay.meta = {
+    activeWatchInfo: info,
+    accountToken: Pebble.getAccountToken ? Pebble.getAccountToken() : '',
+    watchToken: Pebble.getWatchToken ? Pebble.getWatchToken() : '',
+    userData: {
+      i18n: I18N,
+      isNewRound: Boolean(isRound && typeof saved.Top1 === 'undefined' && typeof saved.Top2 === 'undefined' && typeof saved.Top3 === 'undefined')
+    }
+  };
+  Pebble.openURL(clay.generateUrl());
 });
 
 Pebble.addEventListener('webviewclosed', function(e) {
@@ -1160,27 +1013,6 @@ Pebble.addEventListener('ready', function() {
 Pebble.addEventListener('appmessage', function(e) {
   if (e.payload && e.payload.TempRequest) {
     refreshWeatherIfNeeded();
-    // v0.9.31: only piggyback a diagnostics refresh when the user enabled it
-    var saved2 = {};
-    try { saved2 = JSON.parse(localStorage.getItem('clay-settings')) || {}; } catch (e2) {}
-    if (saved2.DiagEnabled) { requestDiagFromWatch(); }
-  }
-  if (e.payload && typeof e.payload.DiagTodayA !== 'undefined') {
-    diagSnapshot = {
-      todayA: e.payload.DiagTodayA,
-      todayB: e.payload.DiagTodayB,
-      sleepLast: e.payload.DiagSleepLast,
-      pauseStart: e.payload.DiagPauseStart,
-      pauseEnd: e.payload.DiagPauseEnd,
-      events: e.payload.DiagEvents || '',
-      fetchedAt: Date.now()
-    };
-    try { localStorage.setItem('diag-snapshot', JSON.stringify(diagSnapshot)); } catch (e2) {}
-    if (diagReplyCallback) {
-      var cb = diagReplyCallback;
-      diagReplyCallback = null;
-      cb();
-    }
   }
 });
 
