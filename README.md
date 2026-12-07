@@ -27,3 +27,7 @@ pebble build
 ```
 
 Published on the RePebble store as "Suunto Core Like".
+
+## Credits
+
+The raise-to-wake detection in this watchface is adapted from [Raise to Wake](https://github.com/lucaboox/pebble-raise-to-wake) by Lucaboox (MIT License), which is itself based on [pebble_backlight](https://github.com/rajid/pebble_backlight) by rajid. Thank you to both authors for publishing their work. The original MIT license text is included in the source code.
