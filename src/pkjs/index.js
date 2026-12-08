@@ -85,52 +85,67 @@ var clayConfig = [
       },
       {
         type: 'toggle',
-        messageKey: 'SmartRaiseLight',
-        defaultValue: true,
-        label: '智能抬腕亮屏',
-        description: '用波形判别区分真抬腕看表与日常乱晃，只有真抬腕才点背光；默认开启'
-      },
-      {
-        type: 'select',
-        messageKey: 'RaiseSensitivity',
-        defaultValue: '0',
-        label: '亮屏灵敏度',
-        options: [
-          { label: '保守', value: '0' },
-          { label: '正常', value: '1' },
-          { label: '激进', value: '2' }
-        ],
-        description: '越激进越跟手，误亮越多'
-      },
-      {
-        type: 'text',
-        id: 'RaiseSensInfo0',
-        defaultValue: '保守：适合站立和坐着时使用；躺着不会亮，几乎不误亮。'
-      },
-      {
-        type: 'text',
-        id: 'RaiseSensInfo1',
-        defaultValue: '正常：站、坐、躺都能亮，灵敏和误亮之间取平衡。'
-      },
-      {
-        type: 'text',
-        id: 'RaiseSensInfo2',
-        defaultValue: '激进：最跟手，轻微抬腕就亮；但走路摆臂等动作也更容易误亮。'
-      },
-      {
-        type: 'toggle',
-        messageKey: 'SleepPause',
-        defaultValue: true,
-        label: '深睡暂停',
-        description: 'Pebble Health 判定深睡时停止抬腕采样，省电且不被翻身误亮；默认开启'
-      },
-      {
-        type: 'toggle',
         messageKey: 'Blink',
         defaultValue: false,
         label: '冒号闪烁',
         description: '开启后屏幕每秒刷新一次，耗电明显增加'
       }
+    ]
+  },
+  {
+    type: 'section',
+    items: [
+      {
+        type: 'heading',
+        id: 'SecRaise',
+        defaultValue: '抬腕亮屏'
+      },
+      {
+        type: 'toggle',
+        messageKey: 'SmartRaiseLight',
+        defaultValue: true,
+        label: '智能抬腕亮屏'
+      },
+      {
+        type: 'select',
+        messageKey: 'RaiseSensitivity',
+        defaultValue: '1',
+        label: '抬腕模式',
+        options: [
+          { label: '站坐', value: '0' },
+          { label: '站坐+躺姿', value: '1' }
+        ]
+      },
+      {
+        type: 'select',
+        messageKey: 'ViewAngle',
+        defaultValue: '0',
+        label: '观看角度',
+        options: [
+          { label: '标准', value: '0' },
+          { label: '偏低', value: '1' },
+          { label: '平放', value: '2' }
+        ]
+      },
+      {
+        type: 'select',
+        messageKey: 'LowerOff',
+        defaultValue: '1',
+        label: '放下熄灯',
+        options: [
+          { label: '关', value: '0' },
+          { label: '立即', value: '1' },
+          { label: '3 秒', value: '2' },
+          { label: '5 秒', value: '3' },
+          { label: '8 秒', value: '4' }
+        ]
+      },
+      {
+        type: 'toggle',
+        messageKey: 'RespectQuietTime',
+        defaultValue: false,
+        label: '勿扰时段不亮'
+      },
     ]
   },
   {
@@ -398,28 +413,6 @@ var clayConfig = [
     ]
   },
   {
-    type: 'section',
-    items: [
-      {
-        type: 'heading',
-        id: 'SecDiag',
-        defaultValue: '诊断'
-      },
-      {
-        type: 'text',
-        id: 'DiagBody',
-        defaultValue: '…'
-      },
-      {
-        type: 'toggle',
-        messageKey: 'DiagClear',
-        defaultValue: false,
-        label: '清除统计',
-        description: '打开并保存后清零；开关会自动复位'
-      }
-    ]
-  },
-  {
     type: 'submit',
     id: 'Submit',
     defaultValue: '保存'
@@ -506,78 +499,6 @@ function customClayFn() {
     }
   }
 
-  // ---- v0.9.28 diagnostics rendering (snapshot passed via userData.diag) ----
-  function diagDict() {
-    var all = clayConfig.meta && clayConfig.meta.userData && clayConfig.meta.userData.i18n;
-    var en = (all && all.en) || {};
-    var dict = (all && all[currentLang]) || en;
-    return { d: dict, en: en };
-  }
-
-  function dg(key) {
-    var s = diagDict();
-    return pick((s.d.diag || {})[key], (s.en.diag || {})[key]) || '';
-  }
-
-  function fmtDiagTs(sec) {
-    if (!sec) { return ''; }
-    var dt = new Date(sec * 1000);
-    function p(n) { return (n < 10 ? '0' : '') + n; }
-    return p(dt.getMonth() + 1) + '-' + p(dt.getDate()) + ' ' +
-           p(dt.getHours()) + ':' + p(dt.getMinutes());
-  }
-
-  function fillT(tpl, map) {
-    var out = String(tpl || '');
-    Object.keys(map).forEach(function(k) {
-      out = out.split('{' + k + '}').join(String(map[k]));
-    });
-    return out;
-  }
-
-  function renderDiag() {
-    var item = clayConfig.getItemById('DiagBody');
-    if (!item || !item.$element || !item.$element[0]) { return; }
-    var el = item.$element[0];
-    var snap = clayConfig.meta && clayConfig.meta.userData && clayConfig.meta.userData.diag;
-    var html = '';
-    function line(txt) { html += '<div style="margin:2px 0">' + txt + '</div>'; }
-    if (!snap) {
-      line(dg('loading'));
-    } else {
-      var s = diagDict();
-      var sensNames = (s.d.RaiseSensitivity && s.d.RaiseSensitivity.options) ||
-                      (s.en.RaiseSensitivity && s.en.RaiseSensitivity.options) || [];
-      line(fillT(dg('today'), { a: snap.todayA || 0, b: snap.todayB || 0 }));
-      line(fillT(dg('sleep'), { n: snap.sleepLast || 0 }));
-      if (snap.pauseStart) {
-        var end = (snap.pauseEnd && snap.pauseEnd >= snap.pauseStart)
-          ? fmtDiagTs(snap.pauseEnd) : dg('pauseLive');
-        line(fillT(dg('pause'), { s: fmtDiagTs(snap.pauseStart), e: end }));
-      } else {
-        line(dg('pauseNone'));
-      }
-      line(dg('last8'));
-      var evs = String(snap.events || '').split(';').filter(function(x) { return x.length > 0; });
-      if (evs.length === 0) {
-        line(dg('none'));
-      } else {
-        evs.forEach(function(evStr) {
-          var parts = evStr.split(',');
-          var path = parts[1] === '1' ? 'B' : 'A';
-          var sens = sensNames[parseInt(parts[2] || '0', 10)] || parts[2] || '';
-          line(parts[0] + ' · ' + path + ' · ' + sens);
-        });
-      }
-      if (snap.fetchedAt) {
-        var ft = new Date(snap.fetchedAt);
-        var fp = function(n) { return (n < 10 ? '0' : '') + n; };
-        line(fillT(dg('updated'), { t: fp(ft.getHours()) + ':' + fp(ft.getMinutes()) }));
-      }
-    }
-    el.innerHTML = html;
-  }
-
   // Nightscout address/token (and glucose unit + note) only show when at
   // least one top cell is set to Glucose ('6'); otherwise the whole
   // Nightscout section is hidden. Values stay in the form, so switching
@@ -629,8 +550,10 @@ function customClayFn() {
     // Per-level Raise Sensitivity explanation lines (localized by id)
     for (var ri = 0; ri < 3; ri++) {
       var rItem = clayConfig.getItemById('RaiseSensInfo' + ri);
-      var rText = pick(dict['raiseSensInfo' + ri], en['raiseSensInfo' + ri]);
-      if (rItem && rText) { rItem.set(rText); }
+      if (rItem) {
+        var rText = pick(dict['raiseSensInfo' + ri], en['raiseSensInfo' + ri]);
+        if (rText) { rItem.set(rText); }
+      }
     }
 
     var enSecs = en.sections || {};
@@ -642,8 +565,6 @@ function customClayFn() {
       var secText = pick(dSecs[sid], enSecs[sid]);
       if (secHeading && secText) { secHeading.set(secText); }
     }
-    renderDiag();
-
     var keys = Object.keys(en);
     for (var k = 0; k < keys.length; k++) {
       var key = keys[k];
@@ -738,10 +659,9 @@ function customClayFn() {
       applyLang(langItem.get() || 'zh');
       syncNsVisibility();
     });
-    // Diagnostics clear toggle auto-resets every build: turning it on and
-    // saving clears the watch counters, and it comes back off next time.
-    var diagClearItem = clayConfig.getItemByMessageKey('DiagClear');
-    if (diagClearItem) { diagClearItem.set(false); }
+    // v0.9.29 migration: legacy sensitivity tier 2 (Aggressive) -> mode 1
+    var modeItem = clayConfig.getItemByMessageKey('RaiseSensitivity');
+    if (modeItem && String(modeItem.get()) === '2') { modeItem.set('1'); }
   });
 }
 
@@ -750,43 +670,21 @@ var clay = new Clay(clayConfig, customClayFn, {
   userData: { i18n: I18N }
 });
 
-// ---- v0.9.28 diagnostics snapshot: pkjs fetches from the watch and hands the
-// latest snapshot to the Clay page via userData.diag ----
-var diagSnapshot = null;
-try { diagSnapshot = JSON.parse(localStorage.getItem('diag-snapshot') || 'null'); } catch (e0) {}
-var diagReplyCallback = null;
-
-function requestDiagFromWatch() {
-  sendWatchMessage({ DiagRequest: 1 });
-}
-
 Pebble.addEventListener('showConfiguration', function() {
   var info = Pebble.getActiveWatchInfo && Pebble.getActiveWatchInfo();
   var isRound = info && (info.platform === 'gabbro' || info.platform === 'chalk');
   var saved = {};
   try { saved = JSON.parse(localStorage.getItem('clay-settings')) || {}; } catch (e) {}
-  // Request fresh diagnostics FIRST; generate the page when the reply lands
-  // (900 ms fallback so the page still opens if the watch is unreachable).
-  requestDiagFromWatch();
-  var opened = false;
-  function openNow() {
-    if (opened) { return; }
-    opened = true;
-    diagReplyCallback = null;
-    clay.meta = {
-      activeWatchInfo: info,
-      accountToken: Pebble.getAccountToken ? Pebble.getAccountToken() : '',
-      watchToken: Pebble.getWatchToken ? Pebble.getWatchToken() : '',
-      userData: {
-        i18n: I18N,
-        diag: diagSnapshot,
-        isNewRound: Boolean(isRound && typeof saved.Top1 === 'undefined' && typeof saved.Top2 === 'undefined' && typeof saved.Top3 === 'undefined')
-      }
-    };
-    Pebble.openURL(clay.generateUrl());
-  }
-  diagReplyCallback = openNow;
-  setTimeout(openNow, 900);
+  clay.meta = {
+    activeWatchInfo: info,
+    accountToken: Pebble.getAccountToken ? Pebble.getAccountToken() : '',
+    watchToken: Pebble.getWatchToken ? Pebble.getWatchToken() : '',
+    userData: {
+      i18n: I18N,
+      isNewRound: Boolean(isRound && typeof saved.Top1 === 'undefined' && typeof saved.Top2 === 'undefined' && typeof saved.Top3 === 'undefined')
+    }
+  };
+  Pebble.openURL(clay.generateUrl());
 });
 
 function clayVal(v) {
@@ -1331,24 +1229,6 @@ Pebble.addEventListener('ready', function() {
 Pebble.addEventListener('appmessage', function(e) {
   if (e.payload && e.payload.TempRequest) {
     refreshWeatherIfNeeded();
-    requestDiagFromWatch();
-  }
-  if (e.payload && typeof e.payload.DiagTodayA !== 'undefined') {
-    diagSnapshot = {
-      todayA: e.payload.DiagTodayA,
-      todayB: e.payload.DiagTodayB,
-      sleepLast: e.payload.DiagSleepLast,
-      pauseStart: e.payload.DiagPauseStart,
-      pauseEnd: e.payload.DiagPauseEnd,
-      events: e.payload.DiagEvents || '',
-      fetchedAt: Date.now()
-    };
-    try { localStorage.setItem('diag-snapshot', JSON.stringify(diagSnapshot)); } catch (e2) {}
-    if (diagReplyCallback) {
-      var cb = diagReplyCallback;
-      diagReplyCallback = null;
-      cb();
-    }
   }
   if (e.payload && e.payload.GluRequest) {
     fetchGlucose(false);

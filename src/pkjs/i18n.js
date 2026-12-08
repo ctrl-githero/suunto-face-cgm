@@ -16,9 +16,6 @@ function makeLocale(cfg) {
   return {
     heading: cfg.heading,
     submit: cfg.submit,
-    raiseSensInfo0: cfg.raiseSensInfo0,
-    raiseSensInfo1: cfg.raiseSensInfo1,
-    raiseSensInfo2: cfg.raiseSensInfo2,
     sections: cfg.sections,
     Lang: cfg.Lang,
     Style: cfg.Style,
@@ -28,9 +25,9 @@ function makeLocale(cfg) {
     ShowAmPm: cfg.ShowAmPm,
     SmartRaiseLight: cfg.SmartRaiseLight,
     RaiseSensitivity: cfg.RaiseSensitivity,
-    SleepPause: cfg.SleepPause,
-    DiagClear: cfg.DiagClear,
-    diag: cfg.diag,
+    ViewAngle: cfg.ViewAngle,
+    LowerOff: cfg.LowerOff,
+    RespectQuietTime: cfg.RespectQuietTime,
     Blink: cfg.Blink,
     Top1: tops.Top1,
     Top2: tops.Top2,
@@ -76,11 +73,8 @@ var I18N = {
   zh: makeLocale({
     heading: '颂拓 Core Like 表盘设置',
     submit: '保存',
-    raiseSensInfo0: '保守：适合站立和坐着时使用；躺着不会亮，几乎不误亮。',
-    raiseSensInfo1: '正常：站、坐、躺都能亮，灵敏和误亮之间取平衡。',
-    raiseSensInfo2: '激进：最跟手，轻微抬腕就亮；但走路摆臂等动作也更容易误亮。',
     sections: {
-      SecDiag: '诊断',
+      SecRaise: '抬腕亮屏',
       SecAppearance: '外观',
       SecTopMid: '顶栏与主显示',
       SecBottom: '信息页与轮换',
@@ -115,30 +109,12 @@ var I18N = {
       description: '仅 12 小时制下生效；关闭后大时间按无徽章宽度居中'
     },
     SmartRaiseLight: {
-      label: '智能抬腕亮屏',
-      description: '仅当检测到真正抬腕看表时点亮背光（波形判别区分乱晃）；默认开启'
+      label: '智能抬腕亮屏'
     },
-    RaiseSensitivity: {
-      label: '亮屏灵敏度',
-      options: ['保守', '正常', '激进'],
-      description: '越激进越跟手，误亮越多'
-    },
-    SleepPause: {
-      label: '深睡暂停',
-      description: 'Pebble Health 判定深睡时停止抬腕采样，省电且不被翻身误亮；默认开启'
-    },
-    DiagClear: { label: '清除统计', description: '打开并保存后清零；开关会自动复位' },
-    diag: {
-      loading: '正在从手表读取…',
-      today: '今日亮屏：A 路 {a} 次 · B 路 {b} 次',
-      sleep: '最近一次睡眠期间亮屏：{n} 次',
-      pause: '深睡暂停：{s} → {e}',
-      pauseLive: '进行中',
-      pauseNone: '深睡暂停：尚无记录',
-      last8: '最近 8 次触发（新→旧）：',
-      none: '（暂无记录）',
-      updated: '数据更新于 {t}'
-    },
+    RaiseSensitivity: { label: '抬腕模式', options: ['站坐', '站坐+躺姿'] },
+    ViewAngle: { label: '观看角度', options: ['标准', '偏低', '平放'] },
+    LowerOff: { label: '放下熄灯', options: ['关', '立即', '3 秒', '5 秒', '8 秒'] },
+    RespectQuietTime: { label: '勿扰时段不亮' },
     Blink: {
       label: '冒号闪烁',
       description: '开启后屏幕每秒刷新一次，耗电明显增加'
@@ -213,11 +189,8 @@ var I18N = {
   'zh-TW': makeLocale({
     heading: 'Suunto Core Like 錶面設定',
     submit: '儲存',
-    raiseSensInfo0: '保守：適合站立與坐著時使用；躺著不會亮，幾乎不誤亮。',
-    raiseSensInfo1: '正常：站、坐、躺都能亮，靈敏與誤亮之間取平衡。',
-    raiseSensInfo2: '激進：最跟手，輕微抬腕就亮；但走路擺臂等動作也更容易誤亮。',
     sections: {
-      SecDiag: '診斷',
+      SecRaise: '抬腕亮屏',
       SecAppearance: '外觀',
       SecTopMid: '頂欄與主顯示',
       SecBottom: '資訊頁與輪換',
@@ -251,30 +224,12 @@ var I18N = {
       description: '僅 12 小時制下生效；關閉後大時間依無徽章寬度置中'
     },
     SmartRaiseLight: {
-      label: '智慧抬腕亮屏',
-      description: '僅在偵測到真正抬腕看錶時點亮背光（波形判別區分亂晃）；預設開啟'
+      label: '智慧抬腕亮屏'
     },
-    RaiseSensitivity: {
-      label: '亮屏靈敏度',
-      options: ['保守', '正常', '激進'],
-      description: '越激進越跟手，誤亮越多'
-    },
-    SleepPause: {
-      label: '深睡暫停',
-      description: 'Pebble Health 判定深睡時停止抬腕採樣，省電且不被翻身誤亮；預設開啟'
-    },
-    DiagClear: { label: '清除統計', description: '打開並儲存後清零；開關會自動復位' },
-    diag: {
-      loading: '正在從手錶讀取…',
-      today: '今日亮屏：A 路 {a} 次 · B 路 {b} 次',
-      sleep: '最近一次睡眠期間亮屏：{n} 次',
-      pause: '深睡暫停：{s} → {e}',
-      pauseLive: '進行中',
-      pauseNone: '深睡暫停：尚無記錄',
-      last8: '最近 8 次觸發（新→舊）：',
-      none: '（暫無記錄）',
-      updated: '資料更新於 {t}'
-    },
+    RaiseSensitivity: { label: '抬腕模式', options: ['站坐', '站坐+躺姿'] },
+    ViewAngle: { label: '觀看角度', options: ['標準', '偏低', '平放'] },
+    LowerOff: { label: '放下熄燈', options: ['關', '立即', '3 秒', '5 秒', '8 秒'] },
+    RespectQuietTime: { label: '勿擾時段不亮' },
     Blink: {
       label: '冒號閃爍',
       description: '開啟後螢幕每秒更新一次，耗電明顯增加'
@@ -337,11 +292,8 @@ var I18N = {
   en: makeLocale({
     heading: 'Suunto Core Like Settings',
     submit: 'Save',
-    raiseSensInfo0: 'Conservative: best for standing and sitting; will not light when lying down, and almost never false-lights.',
-    raiseSensInfo1: 'Normal: works standing, sitting, and lying down — a balance of responsiveness and false-light control.',
-    raiseSensInfo2: 'Aggressive: lights on the slightest raise; arm swings and similar motion may also false-light it.',
     sections: {
-      SecDiag: 'Diagnostics',
+      SecRaise: 'Raise to Wake',
       SecAppearance: 'Appearance',
       SecTopMid: 'Top Bar & Main Display',
       SecBottom: 'Info Pages & Rotation',
@@ -376,30 +328,12 @@ var I18N = {
       description: 'Only applies in 12-hour mode; when off, the time is centered without the badge'
     },
     SmartRaiseLight: {
-      label: 'Smart Raise Light',
-      description: 'Lights the backlight only on a true wrist-raise-to-view (waveform-verified); on by default'
+      label: 'Smart Raise Light'
     },
-    RaiseSensitivity: {
-      label: 'Raise Sensitivity',
-      options: ['Conservative', 'Normal', 'Aggressive'],
-      description: 'More aggressive = more responsive, more false lights'
-    },
-    SleepPause: {
-      label: 'Pause in deep sleep',
-      description: 'Stops raise detection while Pebble Health reports deep sleep — saves battery and prevents roll-over false lights; on by default'
-    },
-    DiagClear: { label: 'Clear statistics', description: 'Turn on and save to reset; the toggle resets itself' },
-    diag: {
-      loading: 'Reading from watch…',
-      today: 'Lights today: Path A {a} · Path B {b}',
-      sleep: 'Lights during last sleep: {n}',
-      pause: 'Deep-sleep pause: {s} → {e}',
-      pauseLive: 'ongoing',
-      pauseNone: 'Deep-sleep pause: no record yet',
-      last8: 'Last 8 activations (newest first):',
-      none: '(none yet)',
-      updated: 'Data updated at {t}'
-    },
+    RaiseSensitivity: { label: 'Raise Mode', options: ['Stand & Sit', 'Stand, Sit & Lying'] },
+    ViewAngle: { label: 'View Angle', options: ['Standard', 'Lower', 'Flat'] },
+    LowerOff: { label: 'Lower-off', options: ['Off', 'Now', '3 s', '5 s', '8 s'] },
+    RespectQuietTime: { label: 'Respect Quiet Time' },
     Blink: {
       label: 'Blinking Colon',
       description: 'When on, the screen refreshes every second — battery use increases noticeably.'
@@ -474,11 +408,8 @@ var I18N = {
   ja: makeLocale({
     heading: 'Suunto Core Like 設定',
     submit: '保存',
-    raiseSensInfo0: '控えめ：立ち・座り姿勢向け。寝た姿勢では点灯せず、誤点灯もほぼありません。',
-    raiseSensInfo1: '標準：立ち・座り・寝た姿勢すべてで点灯。反応と誤点灯抑制のバランス型。',
-    raiseSensInfo2: '積極：わずかな腕上げでも点灯。腕の振りなどでも誤点灯しやすくなります。',
     sections: {
-      SecDiag: '診断',
+      SecRaise: '手首を上げて点灯',
       SecAppearance: '外観',
       SecTopMid: '上部バー・メイン表示',
       SecBottom: '情報ページ・切替',
@@ -512,30 +443,12 @@ var I18N = {
       description: '12時間制の場合のみ有効。オフ時はバッジなしの幅で中央配置'
     },
     SmartRaiseLight: {
-      label: 'スマート手首上げライト',
-      description: '本当に腕を上げて見た時だけバックライトを点灯（波形判別で誤動作を防止）；初期値はオン'
+      label: 'スマート手首上げライト'
     },
-    RaiseSensitivity: {
-      label: 'ライト感度',
-      options: ['控えめ', '標準', '積極'],
-      description: '積極ほど反応が速いが誤点灯も増えます'
-    },
-    SleepPause: {
-      label: '深睡眠で一時停止',
-      description: 'Pebble Health が深睡眠を検出している間は検知を停止。節電し、寝返りの誤点灯を防ぎます；初期値はオン'
-    },
-    DiagClear: { label: '統計をクリア', description: 'オンにして保存するとリセット。トグルは自動でオフに戻ります' },
-    diag: {
-      loading: '時計から読み取り中…',
-      today: '今日の点灯：A経路 {a} 回 · B経路 {b} 回',
-      sleep: '前回の睡眠中の点灯：{n} 回',
-      pause: '深睡眠停止：{s} → {e}',
-      pauseLive: '継続中',
-      pauseNone: '深睡眠停止：記録なし',
-      last8: '最近8回のトリガー（新しい順）：',
-      none: '（記録なし）',
-      updated: 'データ更新 {t}'
-    },
+    RaiseSensitivity: { label: '点灯モード', options: ['立ち・座り', '立ち・座り・寝姿'] },
+    ViewAngle: { label: '視認角度', options: ['標準', '低め', '平置き'] },
+    LowerOff: { label: '放下で消灯', options: ['オフ', 'すぐ', '3秒', '5秒', '8秒'] },
+    RespectQuietTime: { label: 'おやすみ時間は点灯しない' },
     Blink: {
       label: 'コロンの点滅',
       description: 'オンにすると毎秒画面を更新するため、バッテリー消費が大幅に増えます。'
@@ -598,11 +511,8 @@ var I18N = {
   ko: makeLocale({
     heading: 'Suunto Core Like 설정',
     submit: '저장',
-    raiseSensInfo0: '보수적: 서 있거나 앉아 있을 때 적합. 누운 자세에서는 켜지지 않고 오작동도 거의 없음.',
-    raiseSensInfo1: '보통: 서서/앉아서/누워서 모두 작동. 반응성과 오점등 억제의 균형.',
-    raiseSensInfo2: '적극적: 살짝만 들어도 켜짐. 걸을 때 팔 흔들림 등에서도 켜질 수 있음.',
     sections: {
-      SecDiag: '진단',
+      SecRaise: '손목 들어 켜기',
       SecAppearance: '외관',
       SecTopMid: '상단 바 및 메인 표시',
       SecBottom: '정보 페이지 및 전환',
@@ -636,30 +546,12 @@ var I18N = {
       description: '12시간제에서만 적용. 끄면 배지 없는 너비로 가운데 정렬'
     },
     SmartRaiseLight: {
-      label: '스마트 손목 들기 라이트',
-      description: '진짜로 손목을 들어 볼 때만 백라이트를 켭니다(파형 판별로 오작동 방지); 기본값 켜짐'
+      label: '스마트 손목 들기 라이트'
     },
-    RaiseSensitivity: {
-      label: '라이트 민감도',
-      options: ['보수적', '보통', '적극적'],
-      description: '적극적일수록 반응이 빠르지만 오점등도 늘어납니다'
-    },
-    SleepPause: {
-      label: '깊은 수면 시 일시중지',
-      description: 'Pebble Health가 깊은 수면으로 판단하는 동안 감지를 중지합니다. 배터리 절약 및 뒤척임 오작동 방지; 기본값 켜짐'
-    },
-    DiagClear: { label: '통계 지우기', description: '켜고 저장하면 초기화됩니다. 토글은 자동으로 꺼집니다' },
-    diag: {
-      loading: '시계에서 읽는 중…',
-      today: '오늘 점등: 경로 A {a}회 · 경로 B {b}회',
-      sleep: '최근 수면 중 점등: {n}회',
-      pause: '깊은 수면 일시중지: {s} → {e}',
-      pauseLive: '진행 중',
-      pauseNone: '깊은 수면 일시중지: 기록 없음',
-      last8: '최근 8회 트리거(최신순):',
-      none: '(기록 없음)',
-      updated: '데이터 업데이트 {t}'
-    },
+    RaiseSensitivity: { label: '점등 모드', options: ['서기·앉기', '서기·앉기·눕기'] },
+    ViewAngle: { label: '보기 각도', options: ['표준', '낮음', '평평'] },
+    LowerOff: { label: '내리면 끄기', options: ['끔', '즉시', '3초', '5초', '8초'] },
+    RespectQuietTime: { label: '방해금지 중 점등 안 함' },
     Blink: {
       label: '콜론 깜박임',
       description: '켜면 매초 화면을 새로 고치므로 배터리 소모가 눈에 띄게 증가합니다.'
@@ -722,11 +614,8 @@ var I18N = {
   de: makeLocale({
     heading: 'Suunto Core Like Einstellungen',
     submit: 'Speichern',
-    raiseSensInfo0: 'Konservativ: ideal im Stehen und Sitzen; leuchtet im Liegen nicht, kaum Fehlauslösungen.',
-    raiseSensInfo1: 'Normal: funktioniert im Stehen, Sitzen und Liegen — ausgewogen zwischen Reaktion und Fehlauslösungen.',
-    raiseSensInfo2: 'Aggressiv: leuchtet bei kleinster Handhebung; Armbewegungen können es ebenfalls auslösen.',
     sections: {
-      SecDiag: 'Diagnose',
+      SecRaise: 'Handgelenk anheben',
       SecAppearance: 'Darstellung',
       SecTopMid: 'Obere Leiste & Hauptanzeige',
       SecBottom: 'Infoseiten & Wechsel',
@@ -760,30 +649,12 @@ var I18N = {
       description: 'Nur im 12-Stunden-Format wirksam; bei Aus wird ohne Abzeichen zentriert'
     },
     SmartRaiseLight: {
-      label: 'Smart Raise Light',
-      description: 'Aktiviert die Hintergrundbeleuchtung nur bei echter Handgelenkhebung (wellenformgeprüft); standardmäßig an'
+      label: 'Smart Raise Light'
     },
-    RaiseSensitivity: {
-      label: 'Licht-Empfindlichkeit',
-      options: ['Konservativ', 'Normal', 'Aggressiv'],
-      description: 'Aggressiver = reaktionsschneller, aber mehr Fehlauslösungen'
-    },
-    SleepPause: {
-      label: 'Pause im Tiefschlaf',
-      description: 'Stoppt die Erkennung, solange Pebble Health Tiefschlaf meldet — spart Akku und verhindert Fehlauslösungen durch Umdrehen; standardmäßig an'
-    },
-    DiagClear: { label: 'Statistik löschen', description: 'Einschalten und speichern zum Zurücksetzen; der Schalter stellt sich zurück' },
-    diag: {
-      loading: 'Von der Uhr lesen…',
-      today: 'Lichter heute: Pfad A {a} · Pfad B {b}',
-      sleep: 'Lichter im letzten Schlaf: {n}',
-      pause: 'Tiefschlaf-Pause: {s} → {e}',
-      pauseLive: 'läuft',
-      pauseNone: 'Tiefschlaf-Pause: noch kein Eintrag',
-      last8: 'Letzte 8 Auslösungen (neueste zuerst):',
-      none: '(noch keine)',
-      updated: 'Datenstand {t}'
-    },
+    RaiseSensitivity: { label: 'Hebemodus', options: ['Stehen & Sitzen', 'Stehen, Sitzen & Liegen'] },
+    ViewAngle: { label: 'Blickwinkel', options: ['Standard', 'Niedriger', 'Flach'] },
+    LowerOff: { label: 'Absenken aus', options: ['Aus', 'Sofort', '3 s', '5 s', '8 s'] },
+    RespectQuietTime: { label: 'Bei Ruhezeit nicht leuchten' },
     Blink: {
       label: 'Blinkender Doppelpunkt',
       description: 'Aktualisiert das Display jede Sekunde — erhöht den Akkuverbrauch spürbar.'
@@ -847,10 +718,9 @@ var I18N = {
     heading: 'Paramètres Suunto Core Like',
     submit: 'Enregistrer',
     raiseSensInfo0: 'Prudente : idéale debout et assis ; ne s\'allume pas allongé, quasi aucun déclenchement intempestif.',
-    raiseSensInfo1: 'Normale : fonctionne debout, assis et allongé — équilibre entre réactivité et faux déclenchements.',
     raiseSensInfo2: 'Agressive : s\'allume au moindre lever de poignet ; les mouvements de bras peuvent aussi la déclencher.',
     sections: {
-      SecDiag: 'Diagnostic',
+      SecRaise: 'Lever du poignet',
       SecAppearance: 'Apparence',
       SecTopMid: 'Barre supérieure & Affichage principal',
       SecBottom: 'Pages d’info & Rotation',
@@ -884,30 +754,12 @@ var I18N = {
       description: 'Actif uniquement au format 12 h ; sinon l’heure est centrée sans badge'
     },
     SmartRaiseLight: {
-      label: 'Éclairage intelligent au poignet',
-      description: 'N\'allume le rétroéclairage que lors d\'un vrai geste de consultation (vérifié par forme d\'onde) ; activé par défaut'
+      label: 'Éclairage intelligent au poignet'
     },
-    RaiseSensitivity: {
-      label: 'Sensibilité d\'éclairage',
-      options: ['Prudente', 'Normale', 'Agressive'],
-      description: 'Plus agressif = plus réactif, mais plus d\'allumages intempestifs'
-    },
-    SleepPause: {
-      label: 'Pause en sommeil profond',
-      description: 'Suspend la détection pendant le sommeil profond signalé par Pebble Health — économise la batterie et évite les allumages dus aux mouvements nocturnes ; activé par défaut'
-    },
-    DiagClear: { label: 'Effacer les statistiques', description: 'Activez puis enregistrez pour remettre à zéro ; l\'interrupteur se réinitialise' },
-    diag: {
-      loading: 'Lecture depuis la montre…',
-      today: 'Éclairages aujourd\'hui : voie A {a} · voie B {b}',
-      sleep: 'Éclairages pendant le dernier sommeil : {n}',
-      pause: 'Pause sommeil profond : {s} → {e}',
-      pauseLive: 'en cours',
-      pauseNone: 'Pause sommeil profond : aucun enregistrement',
-      last8: '8 dernières activations (plus récentes) :',
-      none: '(aucune)',
-      updated: 'Données mises à jour à {t}'
-    },
+    RaiseSensitivity: { label: 'Mode de lever', options: ['Debout & assis', 'Debout, assis & allongé'] },
+    ViewAngle: { label: 'Angle de vue', options: ['Standard', 'Bas', 'Plat'] },
+    LowerOff: { label: 'Extinction au repos', options: ['Off', 'Immédiat', '3 s', '5 s', '8 s'] },
+    RespectQuietTime: { label: 'Ne pas allumer en mode silencieux' },
     Blink: {
       label: 'Deux-points clignotants',
       description: 'Rafraîchit l’écran chaque seconde — augmente sensiblement la consommation de batterie.'
@@ -970,11 +822,8 @@ var I18N = {
   es: makeLocale({
     heading: 'Ajustes de Suunto Core Like',
     submit: 'Guardar',
-    raiseSensInfo0: 'Conservador: ideal de pie y sentado; no se enciende tumbado y casi nunca por error.',
-    raiseSensInfo1: 'Normal: funciona de pie, sentado y tumbado — equilibrio entre respuesta y falsos encendidos.',
-    raiseSensInfo2: 'Agresivo: se enciende con el menor gesto; movimientos como caminar también pueden activarlo.',
     sections: {
-      SecDiag: 'Diagnóstico',
+      SecRaise: 'Levantar la muñeca',
       SecAppearance: 'Apariencia',
       SecTopMid: 'Barra superior y pantalla principal',
       SecBottom: 'Páginas de info y rotación',
@@ -1008,30 +857,12 @@ var I18N = {
       description: 'Solo en formato de 12 horas; al desactivar, la hora se centra sin insignia'
     },
     SmartRaiseLight: {
-      label: 'Luz inteligente al girar la muñeca',
-      description: 'Enciende la luz solo al levantar la muñeca de verdad (verificado por forma de onda); activado por defecto'
+      label: 'Luz inteligente al girar la muñeca'
     },
-    RaiseSensitivity: {
-      label: 'Sensibilidad de la luz',
-      options: ['Conservador', 'Normal', 'Agresivo'],
-      description: 'Más agresivo = más rápido, pero más encendidos falsos'
-    },
-    SleepPause: {
-      label: 'Pausa en sueño profundo',
-      description: 'Detiene la detección mientras Pebble Health indica sueño profundo: ahorra batería y evita encendidos por vueltas en la cama; activado por defecto'
-    },
-    DiagClear: { label: 'Borrar estadísticas', description: 'Actívalo y guarda para reiniciar; el interruptor se restablece solo' },
-    diag: {
-      loading: 'Leyendo del reloj…',
-      today: 'Luces hoy: vía A {a} · vía B {b}',
-      sleep: 'Luces durante el último sueño: {n}',
-      pause: 'Pausa por sueño profundo: {s} → {e}',
-      pauseLive: 'en curso',
-      pauseNone: 'Pausa por sueño profundo: sin registros',
-      last8: 'Últimas 8 activaciones (más recientes):',
-      none: '(ninguna)',
-      updated: 'Datos actualizados a las {t}'
-    },
+    RaiseSensitivity: { label: 'Modo de elevación', options: ['De pie y sentado', 'De pie, sentado y tumbado'] },
+    ViewAngle: { label: 'Ángulo de vista', options: ['Estándar', 'Bajo', 'Plano'] },
+    LowerOff: { label: 'Apagar al bajar', options: ['No', 'Ahora', '3 s', '5 s', '8 s'] },
+    RespectQuietTime: { label: 'No encender en modo no molestar' },
     Blink: {
       label: 'Dos puntos parpadeantes',
       description: 'Actualiza la pantalla cada segundo; aumenta notablemente el consumo de batería.'
@@ -1094,11 +925,8 @@ var I18N = {
   it: makeLocale({
     heading: 'Impostazioni Suunto Core Like',
     submit: 'Salva',
-    raiseSensInfo0: 'Prudente: ideale in piedi e da seduti; non si accende da sdraiati, quasi mai per errore.',
-    raiseSensInfo1: 'Normale: funziona in piedi, seduti e sdraiati — equilibrio tra reattività e accensioni involontarie.',
-    raiseSensInfo2: 'Aggressiva: si accende al minimo sollevamento; i movimenti del braccio possono attivarla.',
     sections: {
-      SecDiag: 'Diagnostica',
+      SecRaise: 'Solleva il polso',
       SecAppearance: 'Aspetto',
       SecTopMid: 'Barra superiore e display principale',
       SecBottom: 'Pagine info e rotazione',
@@ -1132,30 +960,12 @@ var I18N = {
       description: 'Solo nel formato 12 ore; se disattivato, l’ora è centrata senza badge'
     },
     SmartRaiseLight: {
-      label: 'Luce intelligente al polso',
-      description: 'Accende la retroilluminazione solo quando alzi davvero il polso per guardare (verifica a forma d\'onda); attivata di default'
+      label: 'Luce intelligente al polso'
     },
-    RaiseSensitivity: {
-      label: 'Sensibilità della luce',
-      options: ['Prudente', 'Normale', 'Aggressiva'],
-      description: 'Più aggressiva = più reattiva, ma più accensioni involontarie'
-    },
-    SleepPause: {
-      label: 'Pausa nel sonno profondo',
-      description: 'Sospende il rilevamento mentre Pebble Health segnala sonno profondo — risparmia batteria ed evita accensioni involontarie nel sonno; attivata di default'
-    },
-    DiagClear: { label: 'Cancella statistiche', description: 'Attiva e salva per azzerare; l\'interruttore si reimposta da solo' },
-    diag: {
-      loading: 'Lettura dall\'orologio…',
-      today: 'Accensioni oggi: percorso A {a} · percorso B {b}',
-      sleep: 'Accensioni durante l\'ultimo sonno: {n}',
-      pause: 'Pausa sonno profondo: {s} → {e}',
-      pauseLive: 'in corso',
-      pauseNone: 'Pausa sonno profondo: nessuna registrazione',
-      last8: 'Ultime 8 attivazioni (dalla più recente):',
-      none: '(nessuna)',
-      updated: 'Dati aggiornati alle {t}'
-    },
+    RaiseSensitivity: { label: 'Modalità di sollevamento', options: ['In piedi e seduti', 'In piedi, seduti e sdraiati'] },
+    ViewAngle: { label: 'Angolo di vista', options: ['Standard', 'Basso', 'Piatto'] },
+    LowerOff: { label: 'Spegni abbassando', options: ['Off', 'Subito', '3 s', '5 s', '8 s'] },
+    RespectQuietTime: { label: 'Non accendere in modalità silenziosa' },
     Blink: {
       label: 'Due punti lampeggianti',
       description: 'Aggiorna lo schermo ogni secondo — aumenta sensibilmente il consumo della batteria.'
@@ -1218,11 +1028,8 @@ var I18N = {
   pt: makeLocale({
     heading: 'Configurações Suunto Core Like',
     submit: 'Salvar',
-    raiseSensInfo0: 'Conservador: ideal em pé e sentado; não acende deitado, quase nunca por engano.',
-    raiseSensInfo1: 'Normal: funciona em pé, sentado e deitado — equilíbrio entre resposta e ativações falsas.',
-    raiseSensInfo2: 'Agressivo: acende ao menor levantar do pulso; balançar o braço também pode ativá-lo.',
     sections: {
-      SecDiag: 'Diagnóstico',
+      SecRaise: 'Levantar o pulso',
       SecAppearance: 'Aparência',
       SecTopMid: 'Barra superior e tela principal',
       SecBottom: 'Páginas de info e rotação',
@@ -1256,30 +1063,12 @@ var I18N = {
       description: 'Apenas no formato de 12 horas; ao desativar, a hora é centrada sem o distintivo'
     },
     SmartRaiseLight: {
-      label: 'Luz inteligente ao levantar o pulso',
-      description: 'Acende a luz de fundo apenas num verdadeiro gesto de olhar (verificado por forma de onda); ativado por defeito'
+      label: 'Luz inteligente ao levantar o pulso'
     },
-    RaiseSensitivity: {
-      label: 'Sensibilidade da luz',
-      options: ['Conservador', 'Normal', 'Agressivo'],
-      description: 'Mais agressivo = mais reativo, mas mais ativações falsas'
-    },
-    SleepPause: {
-      label: 'Pausa em sono profundo',
-      description: 'Suspende a deteção enquanto o Pebble Health indica sono profundo — poupa bateria e evita ativações ao virar-se na cama; ativado por defeito'
-    },
-    DiagClear: { label: 'Limpar estatísticas', description: 'Ative e guarde para repor; o interruptor repõe-se automaticamente' },
-    diag: {
-      loading: 'A ler do relógio…',
-      today: 'Luzes hoje: via A {a} · via B {b}',
-      sleep: 'Luzes durante o último sono: {n}',
-      pause: 'Pausa em sono profundo: {s} → {e}',
-      pauseLive: 'em curso',
-      pauseNone: 'Pausa em sono profundo: sem registos',
-      last8: 'Últimas 8 ativações (mais recentes):',
-      none: '(nenhuma)',
-      updated: 'Dados atualizados às {t}'
-    },
+    RaiseSensitivity: { label: 'Modo de levantar', options: ['Em pé e sentado', 'Em pé, sentado e deitado'] },
+    ViewAngle: { label: 'Ângulo de visão', options: ['Padrão', 'Baixo', 'Plano'] },
+    LowerOff: { label: 'Desligar ao baixar', options: ['Off', 'Já', '3 s', '5 s', '8 s'] },
+    RespectQuietTime: { label: 'Não acender em modo silencioso' },
     Blink: {
       label: 'Dois-pontos piscando',
       description: 'Atualiza a tela a cada segundo — aumenta visivelmente o consumo de bateria.'
@@ -1342,11 +1131,8 @@ var I18N = {
   nl: makeLocale({
     heading: 'Suunto Core Like Instellingen',
     submit: 'Opslaan',
-    raiseSensInfo0: 'Conservatief: ideaal staand en zittend; licht niet op liggend, vrijwel nooit vals.',
-    raiseSensInfo1: 'Normaal: werkt staand, zittend en liggend — balans tussen reactie en valse activering.',
-    raiseSensInfo2: 'Aggressief: licht op bij de kleinste polsbeweging; armzwaaien kan het ook activeren.',
     sections: {
-      SecDiag: 'Diagnostiek',
+      SecRaise: 'Pols omhoog',
       SecAppearance: 'Weergave',
       SecTopMid: 'Bovenbalk & Hoofddisplay',
       SecBottom: 'Infopagina’s & Rotatie',
@@ -1380,30 +1166,12 @@ var I18N = {
       description: 'Alleen bij 12-uursweergave; bij uit wordt de tijd zonder badge gecentreerd'
     },
     SmartRaiseLight: {
-      label: 'Slimme polslicht',
-      description: 'Schakelt de achtergrondverlichting alleen in bij een echte polsbeweging om te kijken (golfvorm-geverifieerd); standaard aan'
+      label: 'Slimme polslicht'
     },
-    RaiseSensitivity: {
-      label: 'Lichtgevoeligheid',
-      options: ['Conservatief', 'Normaal', 'Aggressief'],
-      description: 'Aggressiever = sneller, maar meer valse activeringen'
-    },
-    SleepPause: {
-      label: 'Pauze bij diepe slaap',
-      description: 'Stopt de detectie zolang Pebble Health diepe slaap meldt — bespaart batterij en voorkomt vals licht bij omdraaien; standaard aan'
-    },
-    DiagClear: { label: 'Statistieken wissen', description: 'Zet aan en sla op om te wissen; de schakelaar reset zichzelf' },
-    diag: {
-      loading: 'Van horloge lezen…',
-      today: 'Lichten vandaag: pad A {a} · pad B {b}',
-      sleep: 'Lichten tijdens laatste slaap: {n}',
-      pause: 'Diepe-slaap-pauze: {s} → {e}',
-      pauseLive: 'lopend',
-      pauseNone: 'Diepe-slaap-pauze: nog geen registratie',
-      last8: 'Laatste 8 activeringen (nieuwste eerst):',
-      none: '(nog geen)',
-      updated: 'Gegevens bijgewerkt om {t}'
-    },
+    RaiseSensitivity: { label: 'Hefmodus', options: ['Staan & zitten', 'Staan, zitten & liggen'] },
+    ViewAngle: { label: 'Kijkhoek', options: ['Standaard', 'Lager', 'Vlak'] },
+    LowerOff: { label: 'Uit bij neerleggen', options: ['Uit', 'Meteen', '3 s', '5 s', '8 s'] },
+    RespectQuietTime: { label: 'Niet oplichten tijdens stille tijd' },
     Blink: {
       label: 'Knipperende dubbele punt',
       description: 'Ververst het scherm elke seconde — verhoogt het batterijverbruik merkbaar.'
@@ -1466,11 +1234,8 @@ var I18N = {
   ru: makeLocale({
     heading: 'Настройки Suunto Core Like',
     submit: 'Сохранить',
-    raiseSensInfo0: 'Консервативная: для положений стоя и сидя; лёжа не включается, ложных срабатываний почти нет.',
-    raiseSensInfo1: 'Обычная: работает стоя, сидя и лёжа — баланс отзывчивости и ложных включений.',
-    raiseSensInfo2: 'Агрессивная: включается при малейшем подъёме руки; взмахи при ходьбе тоже могут её включать.',
     sections: {
-      SecDiag: 'Диагностика',
+      SecRaise: 'Подъём запястья',
       SecAppearance: 'Внешний вид',
       SecTopMid: 'Верхняя строка и главный экран',
       SecBottom: 'Инфо-страницы и смена',
@@ -1504,30 +1269,12 @@ var I18N = {
       description: 'Действует только в 12-часовом формате; при отключении время центрируется без значка'
     },
     SmartRaiseLight: {
-      label: 'Умная подсветка при взгляде',
-      description: 'Включает подсветку только при настоящем взгляде на часы (проверка по форме сигнала); по умолчанию включено'
+      label: 'Умная подсветка при взгляде'
     },
-    RaiseSensitivity: {
-      label: 'Чувствительность подсветки',
-      options: ['Консервативная', 'Обычная', 'Агрессивная'],
-      description: 'Агрессивнее = быстрее срабатывает, но больше ложных включений'
-    },
-    SleepPause: {
-      label: 'Пауза в глубоком сне',
-      description: 'Приостанавливает распознавание, пока Pebble Health сообщает о глубоком сне — экономит заряд и исключает ложные включения при ворочании; по умолчанию включено'
-    },
-    DiagClear: { label: 'Очистить статистику', description: 'Включите и сохраните для сброса; переключатель вернётся сам' },
-    diag: {
-      loading: 'Чтение с часов…',
-      today: 'Срабатываний сегодня: путь A {a} · путь B {b}',
-      sleep: 'Срабатываний за последний сон: {n}',
-      pause: 'Пауза в глубоком сне: {s} → {e}',
-      pauseLive: 'идёт',
-      pauseNone: 'Пауза в глубоком сне: записей нет',
-      last8: 'Последние 8 срабатываний (сначала новые):',
-      none: '(пока нет)',
-      updated: 'Данные обновлены в {t}'
-    },
+    RaiseSensitivity: { label: 'Режим подъёма', options: ['Стоя и сидя', 'Стоя, сидя и лёжа'] },
+    ViewAngle: { label: 'Угол обзора', options: ['Стандартный', 'Ниже', 'Плоско'] },
+    LowerOff: { label: 'Гаснуть при опускании', options: ['Выкл', 'Сразу', '3 с', '5 с', '8 с'] },
+    RespectQuietTime: { label: 'Не включать в режиме покоя' },
     Blink: {
       label: 'Мигающее двоеточие',
       description: 'Обновляет экран каждую секунду — заметно увеличивает расход батареи.'
@@ -1590,11 +1337,8 @@ var I18N = {
   fi: makeLocale({
     heading: 'Suunto Core Like -asetukset',
     submit: 'Tallenna',
-    raiseSensInfo0: 'Rauhallinen: sopii seisomiseen ja istumiseen; ei syty makuulla, harvemmin vääriä syttymisiä.',
-    raiseSensInfo1: 'Normaali: toimii seisten, istuen ja makuulla — tasapaino herkkyyden ja väärien syttymisten välillä.',
-    raiseSensInfo2: 'Aggressiivinen: syttyy pienimmästäkin ranteen noston; käden heilautukset voivat myös sytyttää sen.',
     sections: {
-      SecDiag: 'Diagnostiikka',
+      SecRaise: 'Ranne ylös',
       SecAppearance: 'Ulkoasu',
       SecTopMid: 'Ylärivi ja päänäyttö',
       SecBottom: 'Tietosivut ja vaihto',
@@ -1628,30 +1372,12 @@ var I18N = {
       description: 'Vain 12 tunnin muodossa; pois päältä kello keskitetään ilman merkkiä'
     },
     SmartRaiseLight: {
-      label: 'Älykäs ranteen kääntövalo',
-      description: 'Sytyttää taustavalon vain kun todella käännät rannetta katsomaan (aaltomuototarkistus); oletuksena päällä'
+      label: 'Älykäs ranteen kääntövalo'
     },
-    RaiseSensitivity: {
-      label: 'Valon herkkyys',
-      options: ['Rauhallinen', 'Normaali', 'Aggressiivinen'],
-      description: 'Aggressiivisempi = herkempi, mutta enemmän vääriä syttymisiä'
-    },
-    SleepPause: {
-      label: 'Tauko syvässä unessa',
-      description: 'Pysäyttää tunnistuksen, kun Pebble Health ilmoittaa syvää unta — säästää akkua ja estää vääriä syttymisiä kääntyillessä; oletuksena päällä'
-    },
-    DiagClear: { label: 'Tyhjennä tilastot', description: 'Laita päälle ja tallenna nollataksesi; kytkin palautuu itsestään' },
-    diag: {
-      loading: 'Luetaan kellosta…',
-      today: 'Sytytykset tänään: polku A {a} · polku B {b}',
-      sleep: 'Sytytykset viime unen aikana: {n}',
-      pause: 'Syvän unen tauko: {s} → {e}',
-      pauseLive: 'käynnissä',
-      pauseNone: 'Syvän unen tauko: ei merkintöjä',
-      last8: 'Viimeisimmät 8 laukaisua (uusin ensin):',
-      none: '(ei vielä)',
-      updated: 'Tiedot päivitetty {t}'
-    },
+    RaiseSensitivity: { label: 'Nostotila', options: ['Seisten & istuen', 'Seisten, istuen & maaten'] },
+    ViewAngle: { label: 'Katselukulma', options: ['Vakio', 'Matala', 'Litteä'] },
+    LowerOff: { label: 'Sammuta laskiessa', options: ['Pois', 'Heti', '3 s', '5 s', '8 s'] },
+    RespectQuietTime: { label: 'Ei sytytetä häiriöttömänä' },
     Blink: {
       label: 'Vilkkuva kaksoispiste',
       description: 'Päivittää näytön joka sekunti — lisää akun kulutusta huomattavasti.'
@@ -1714,11 +1440,8 @@ var I18N = {
   pl: makeLocale({
     heading: 'Ustawienia Suunto Core Like',
     submit: 'Zapisz',
-    raiseSensInfo0: 'Konserwatywna: najlepsza na stojąco i siedząco; na leżąco nie zapala się, prawie bez fałszywych włączeń.',
-    raiseSensInfo1: 'Normalna: działa na stojąco, siedząco i leżąco — balans między czułością a fałszywymi włączeniami.',
-    raiseSensInfo2: 'Agresywna: zapala się przy najlżejszym uniesieniu; machanie ręką też może ją włączyć.',
     sections: {
-      SecDiag: 'Diagnostyka',
+      SecRaise: 'Uniesienie nadgarstka',
       SecAppearance: 'Wygląd',
       SecTopMid: 'Górny pasek i główny ekran',
       SecBottom: 'Strony informacji i przełączanie',
@@ -1752,30 +1475,12 @@ var I18N = {
       description: 'Tylko w formacie 12-godzinnym; po wyłączeniu godzina jest wyśrodkowana bez oznaczenia'
     },
     SmartRaiseLight: {
-      label: 'Inteligentne podświetlenie nadgarstka',
-      description: 'Włącza podświetlenie tylko przy prawdziwym uniesieniu nadgarstka (weryfikacja przebiegu); domyślnie włączone'
+      label: 'Inteligentne podświetlenie nadgarstka'
     },
-    RaiseSensitivity: {
-      label: 'Czułość podświetlenia',
-      options: ['Konserwatywna', 'Normalna', 'Agresywna'],
-      description: 'Agresywniejsza = szybsza reakcja, ale więcej przypadkowych włączeń'
-    },
-    SleepPause: {
-      label: 'Pauza w głębokim śnie',
-      description: 'Wstrzymuje wykrywanie, gdy Pebble Health zgłasza głęboki sen — oszczędza baterię i zapobiega przypadkowym włączeniom przy obracaniu się; domyślnie włączone'
-    },
-    DiagClear: { label: 'Wyczyść statystyki', description: 'Włącz i zapisz, aby wyzerować; przełącznik sam się zresetuje' },
-    diag: {
-      loading: 'Odczyt z zegarka…',
-      today: 'Włączenia dziś: ścieżka A {a} · ścieżka B {b}',
-      sleep: 'Włączenia podczas ostatniego snu: {n}',
-      pause: 'Pauza w głębokim śnie: {s} → {e}',
-      pauseLive: 'trwa',
-      pauseNone: 'Pauza w głębokim śnie: brak zapisów',
-      last8: 'Ostatnie 8 aktywacji (od najnowszej):',
-      none: '(brak)',
-      updated: 'Dane zaktualizowano o {t}'
-    },
+    RaiseSensitivity: { label: 'Tryb uniesienia', options: ['Stojąc i siedząc', 'Stojąc, siedząc i leżąc'] },
+    ViewAngle: { label: 'Kąt widzenia', options: ['Standardowy', 'Niski', 'Płaski'] },
+    LowerOff: { label: 'Gaś przy opuszczeniu', options: ['Wył.', 'Od razu', '3 s', '5 s', '8 s'] },
+    RespectQuietTime: { label: 'Nie włączaj w czasie ciszy' },
     Blink: {
       label: 'Migający dwukropek',
       description: 'Odświeża ekran co sekundę — wyraźnie zwiększa zużycie baterii.'
