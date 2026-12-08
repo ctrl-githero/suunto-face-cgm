@@ -347,35 +347,6 @@ var clayConfig = [
     items: [
       {
         type: 'heading',
-        id: 'SecOther',
-        defaultValue: '健康与其他'
-      },
-      {
-        type: 'select',
-        messageKey: 'StepGoal',
-        defaultValue: '10000',
-        label: '每日步数目标 (FIT 页)',
-        options: [
-          { label: '6,000 步', value: '6000' },
-          { label: '8,000 步', value: '8000' },
-          { label: '10,000 步', value: '10000' },
-          { label: '12,000 步', value: '12000' },
-          { label: '15,000 步', value: '15000' }
-        ]
-      },
-      {
-        type: 'toggle',
-        messageKey: 'ShowAlarm',
-        defaultValue: false,
-        label: '显示下一个闹钟 (FIT 页)'
-      }
-    ]
-  },
-  {
-    type: 'section',
-    items: [
-      {
-        type: 'heading',
         id: 'SecNightscout',
         defaultValue: 'Nightscout 血糖'
       },
@@ -413,6 +384,35 @@ var clayConfig = [
     ]
   },
   {
+    type: 'section',
+    items: [
+      {
+        type: 'heading',
+        id: 'SecOther',
+        defaultValue: '健康与其他'
+      },
+      {
+        type: 'select',
+        messageKey: 'StepGoal',
+        defaultValue: '10000',
+        label: '每日步数目标 (FIT 页)',
+        options: [
+          { label: '6,000 步', value: '6000' },
+          { label: '8,000 步', value: '8000' },
+          { label: '10,000 步', value: '10000' },
+          { label: '12,000 步', value: '12000' },
+          { label: '15,000 步', value: '15000' }
+        ]
+      },
+      {
+        type: 'toggle',
+        messageKey: 'ShowAlarm',
+        defaultValue: false,
+        label: '显示下一个闹钟 (FIT 页)'
+      }
+    ]
+  },
+  {
     type: 'submit',
     id: 'Submit',
     defaultValue: '保存'
@@ -425,6 +425,41 @@ function customClayFn() {
   var SLOT_VALS = ['0', '1', '2', '3', '4'];
   var currentLang = 'zh';
   var syncingSlots = false;
+
+  // Nightscout address/token (and glucose unit + note) only show when at
+  // least one top cell is set to Glucose ('6'); otherwise the whole
+  // Nightscout section is hidden. Values stay in the form, so switching
+  // away and back does not clear a saved address/token.
+  var TOP_KEYS = ['Top1', 'Top2', 'Top3'];
+  function syncNsVisibility() {
+    var show = false;
+    for (var i = 0; i < TOP_KEYS.length; i++) {
+      var topItem = clayConfig.getItemByMessageKey(TOP_KEYS[i]);
+      if (topItem && String(topItem.get()) === '6') { show = true; }
+    }
+    var display = show ? '' : 'none';
+    var nsItems = [
+      clayConfig.getItemById('SecNightscout'),
+      clayConfig.getItemByMessageKey('NsUrl'),
+      clayConfig.getItemByMessageKey('NsToken'),
+      clayConfig.getItemByMessageKey('GluUnit'),
+      clayConfig.getItemById('NsInfo')
+    ];
+    var sectionEl = null;
+    for (var n = 0; n < nsItems.length; n++) {
+      var nsItem = nsItems[n];
+      if (!nsItem || !nsItem.$element || !nsItem.$element[0]) { continue; }
+      nsItem.$element[0].style.display = display;
+      if (!sectionEl) {
+        var node = nsItem.$element[0];
+        for (var up = 0; up < 6 && node; up++) {
+          if (node.classList && node.classList.contains('section')) { sectionEl = node; break; }
+          node = node.parentElement;
+        }
+      }
+    }
+    if (sectionEl) { sectionEl.style.display = display; }
+  }
 
   function pick(val, fb) {
     return (typeof val === 'string' && val.length > 0) ? val : (fb || '');
@@ -497,41 +532,6 @@ function customClayFn() {
     } finally {
       syncingSlots = false;
     }
-  }
-
-  // Nightscout address/token (and glucose unit + note) only show when at
-  // least one top cell is set to Glucose ('6'); otherwise the whole
-  // Nightscout section is hidden. Values stay in the form, so switching
-  // away and back does not clear a saved address/token.
-  var TOP_KEYS = ['Top1', 'Top2', 'Top3'];
-  function syncNsVisibility() {
-    var show = false;
-    for (var i = 0; i < TOP_KEYS.length; i++) {
-      var topItem = clayConfig.getItemByMessageKey(TOP_KEYS[i]);
-      if (topItem && String(topItem.get()) === '6') { show = true; }
-    }
-    var display = show ? '' : 'none';
-    var nsItems = [
-      clayConfig.getItemById('SecNightscout'),
-      clayConfig.getItemByMessageKey('NsUrl'),
-      clayConfig.getItemByMessageKey('NsToken'),
-      clayConfig.getItemByMessageKey('GluUnit'),
-      clayConfig.getItemById('NsInfo')
-    ];
-    var sectionEl = null;
-    for (var n = 0; n < nsItems.length; n++) {
-      var nsItem = nsItems[n];
-      if (!nsItem || !nsItem.$element || !nsItem.$element[0]) { continue; }
-      nsItem.$element[0].style.display = display;
-      if (!sectionEl) {
-        var node = nsItem.$element[0];
-        for (var up = 0; up < 6 && node; up++) {
-          if (node.classList && node.classList.contains('section')) { sectionEl = node; break; }
-          node = node.parentElement;
-        }
-      }
-    }
-    if (sectionEl) { sectionEl.style.display = display; }
   }
 
   function applyLang(lang) {
@@ -1230,14 +1230,17 @@ Pebble.addEventListener('appmessage', function(e) {
   if (e.payload && e.payload.TempRequest) {
     refreshWeatherIfNeeded();
   }
-  if (e.payload && e.payload.GluRequest) {
-    fetchGlucose(false);
-  }
 });
 
 setInterval(function() {
   refreshWeatherIfNeeded();
 }, 30 * 60 * 1000);
+
+Pebble.addEventListener('appmessage', function(e) {
+  if (e.payload && e.payload.GluRequest) {
+    fetchGlucose(false);
+  }
+});
 
 // Watchdog: cheap due-check every 30 s; the HTTP fetch itself only runs
 // when scheduleNextGlucose says one is due.
