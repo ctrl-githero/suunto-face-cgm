@@ -62,26 +62,27 @@
 #define PERSIST_VIEW_ANGLE 45
 #define PERSIST_LOWER_OFF 46
 #define PERSIST_QUIET_TIME 47
-// Nightscout glucose persist slots (49+; 45-47 taken by RTW settings,
-// 48 retired DiagEnabled -- do not reuse)
-#define PERSIST_GLU_VAL 49
-#define PERSIST_GLU_TREND 50
-#define PERSIST_GLU_DELTA 51
-#define PERSIST_GLU_TS 52
-#define PERSIST_GLU_UNIT 53
 
-// CELL_GLUCOSE appended after CELL_NONE (=6) so persisted values and
-// Clay '5' = None from earlier versions keep their meaning.
-enum { CELL_STEPS, CELL_HR, CELL_BATT, CELL_TEMP, CELL_DATE, CELL_NONE, CELL_GLUCOSE };
-enum { GLU_TREND_NONE = 0, GLU_TREND_DOUBLE_UP, GLU_TREND_UP, GLU_TREND_45_UP,
-       GLU_TREND_FLAT, GLU_TREND_45_DOWN, GLU_TREND_DOWN, GLU_TREND_DOUBLE_DOWN };
-enum { GLU_UNIT_MMOL = 0, GLU_UNIT_MGDL = 1 };
-#define GLU_STALE_SEC 900
+enum { CELL_STEPS, CELL_HR, CELL_BATT, CELL_TEMP, CELL_DATE, CELL_NONE };
 enum { MID_TIME, MID_STEPS, MID_HR };
 enum { TFMT_24H, TFMT_12H };
 enum { TEMP_UNIT_C = 0, TEMP_UNIT_F = 1 };
 enum { BMODE_ROTATE, BMODE_FIXED, BMODE_AUTO_HOME };
 enum { TAP_OFF, TAP_SINGLE };
+
+// Nightscout glucose (CGM) additions. CELL_GLUCOSE = 6 keeps persisted
+// values and Clay '5' = None from earlier versions unchanged.
+// Persist slots 49+ (45-47 taken by RTW settings; 48 retired, do not reuse).
+#define CELL_GLUCOSE 6
+#define PERSIST_GLU_VAL 49
+#define PERSIST_GLU_TREND 50
+#define PERSIST_GLU_DELTA 51
+#define PERSIST_GLU_TS 52
+#define PERSIST_GLU_UNIT 53
+enum { GLU_TREND_NONE = 0, GLU_TREND_DOUBLE_UP, GLU_TREND_UP, GLU_TREND_45_UP,
+       GLU_TREND_FLAT, GLU_TREND_45_DOWN, GLU_TREND_DOWN, GLU_TREND_DOUBLE_DOWN };
+enum { GLU_UNIT_MMOL = 0, GLU_UNIT_MGDL = 1 };
+#define GLU_STALE_SEC 900
 
 // v0.9.22: bezel-tap waveform discriminator (ported from Solunar Cove v0.1.6,
 // jian-validated on hardware: wrist raises rejected, 240mg light taps kept).
@@ -2406,8 +2407,8 @@ static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
     request_weather();
   }
   rtw_update_lying();   // night LYING_VIEW box follows the local clock
-  request_glucose();
   layer_mark_dirty(s_canvas);
+  request_glucose();
 }
 
 static void battery_handler(BatteryChargeState state) {
