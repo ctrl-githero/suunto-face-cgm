@@ -3,6 +3,7 @@
 #include <math.h>
 #include "digits.h"
 #include "weather_icons.h"
+#include "rtw_path.h"   // v0.9.29: Path R (lucaboox/pebble-raise-to-wake, MIT)
 
 // Suunto Style watchface - dot-matrix digits traced from a Suunto Core.
 // Three zones, all configurable in the Clay settings page (with sane
@@ -54,16 +55,20 @@
 #define PERSIST_SHOW_AMPM 40
 #define PERSIST_SMART_LIGHT 41
 #define PERSIST_RAISE_SENS 42
-#define PERSIST_SLEEP_PAUSE 43
-// v0.9.28 diagnostics persist slot (see DiagState below)
-#define PERSIST_DIAG 44
-#define DIAG_MAGIC 0xD1A6028u
-// Nightscout glucose persist slots (45+; 43/44 taken by sleep-pause/diag)
-#define PERSIST_GLU_VAL 45
-#define PERSIST_GLU_TREND 46
-#define PERSIST_GLU_DELTA 47
-#define PERSIST_GLU_TS 48
-#define PERSIST_GLU_UNIT 49
+
+// v0.9.32: diagnostics feature removed; persist slots 44 (DiagState) and
+// 48 (DiagEnabled) are retired -- keep reserved, do not reuse.
+// v0.9.29 RTW port settings
+#define PERSIST_VIEW_ANGLE 45
+#define PERSIST_LOWER_OFF 46
+#define PERSIST_QUIET_TIME 47
+// Nightscout glucose persist slots (49+; 45-47 taken by RTW settings,
+// 48 retired DiagEnabled -- do not reuse)
+#define PERSIST_GLU_VAL 49
+#define PERSIST_GLU_TREND 50
+#define PERSIST_GLU_DELTA 51
+#define PERSIST_GLU_TS 52
+#define PERSIST_GLU_UNIT 53
 
 // CELL_GLUCOSE appended after CELL_NONE (=6) so persisted values and
 // Clay '5' = None from earlier versions keep their meaning.
@@ -95,113 +100,35 @@ enum { TAP_OFF, TAP_SINGLE };
 #define BEZEL_TAIL_MAX_JERK      160
 #define BEZEL_MIN_COS_ANGLE      0.951
 
-// v0.9.25/v0.9.26 Smart Raise Light — dual-path detection (shared cooldown).
-// Path A (primary, hardware-proven standing/sitting in v0.9.23): absolute pose
-//   machine 垂臂(z>=-350mg) -> 观看(z<=-580mg) -> settle 120ms (anchor dev<=200mg).
-// Path B (secondary, covers lying down; disabled in Conservative mode):
-//   relative rotation vs a stillness baseline that FREEZES the moment rotation
-//   starts: >=30deg within 2s, no spike abort (knocks are handled by the bezel
-//   pipeline anyway; a knock lighting the screen is harmless), settle 100ms.
-// Either path lights via light_enable_interaction() only; never light_enable(false).
-#define WRA_AWAY_Z_MIN        -350
-#define WRA_VIEW_Z_MAX        -580
-#define WRA_SETTLE_DEV         200
-#define WRB_STILL_JERK_MG      150
-// v0.9.27 (credit: Raise to Wake, MIT) — baseline refresh: re-anchor the
-// resting reference after a short STILL WINDOW (8 samples, total L1 drift
-// <=40mg), outside the viewing pose only, never during rotation. This is a
-// window+drift-cap criterion, NOT an EMA follower (the v0.9.24 failure mode).
-#define WRB_REFILL_SAMPLES       8
-#define WRB_REFILL_DRIFT_MG     40
-#define WRB_RAISE_WINDOW_MS   2000
-#define WRB_SETTLE_JERK_MG     200
-// v0.9.27 (credit: Raise to Wake, MIT) — hand-tremor check: a hand held in
-// the air micro-trembles; a palm resting face-up on the bed is dead still.
-// Over a ~0.44s settle window, second-difference RMS >=25mg = held in air.
-#define WRB_TREMOR_SAMPLES      22   // ~0.44s at 50Hz
-#define WRB_TREMOR_RMS_MG       25
+// v0.9.30 Smart Raise Light — pure RTW engine. Suunto's own Path A (v0.9.23
+// pose machine) and Path B (v0.9.26 relative-rotation) were PHYSICALLY
+// REMOVED; the lucaboox/pebble-raise-to-wake rev 15 state machine
+// (src/c/rtw_path.c, MIT) is the sole raise detector. Detection, VIEWING
+// latch, retain hysteresis and lower-off all follow RTW.
 
-// v0.9.26: sensitivity levels (0 Conservative / 1 Normal / 2 Aggressive).
-// Conservative = Path A ONLY, exactly the v0.9.23 absolute-pose machine
-// (settle 120ms, cooldown 3s; Path B disabled, lying down stays dark by design).
-// Normal = v0.9.25 dual-path values. Aggressive = relaxed dual-path.
-// More aggressive = more responsive, more false lights.
-static int s_raise_sens = 0;
-// v0.9.27 deep-sleep pause: while Pebble Health reports restful (deep) sleep,
-// the accel pipeline is fully unsubscribed (no raise-light, no tap switching),
-// saving battery and preventing roll-over false lights. Restored on wake.
-static bool s_sleep_pause = true;
-static bool s_in_deep_sleep = false;
-static int wra_settle_samples(void) {
-  static const int v[3] = { 6, 6, 4 };       // 120 / 120 / 80 ms
-  return v[s_raise_sens];
-}
-static double wrb_raise_cos(void) {
-  static const double v[3] = { 0.866, 0.866, 0.927 };  // (B off) / 30 / 22 deg
-  return v[s_raise_sens];
-}
-static uint32_t wr_cooldown_ms(void) {
-  static const uint32_t v[3] = { 3000, 3000, 1500 };  // 3s = v0.9.23 original
-  return v[s_raise_sens];
-}
+// Scene modes (storage & migration from v0.9.26 tiers: stored 0 Conservative
+// -> Stand/Sit; stored 1 Normal / 2 Aggressive -> With Lying). Clay only
+// shows the two mode names.
+//   mode 0 Stand/Sit : R with UPRIGHT_VIEW box only (night LYING box off)
+//   mode 1 With Lying: R full (UPRIGHT_VIEW + nighttime LYING_VIEW)
+static int s_raise_sens = 1;   // cold-boot iron rule: fresh default = With Lying
+static int raise_mode(void) { return s_raise_sens == 0 ? 0 : 1; }
+static int s_view_angle = 0;        // 0 Standard(-530) / 1 Lower(-380) / 2 Flat(-230)
+static int s_lower_off_delay = 1;   // 0 Off / 1 Now (default) / 2 3s / 3 5s / 4 8s
+static bool s_quiet_time = false;   // Respect Quiet Time (default OFF)
+// Path R detector + unified VIEWING latch / ownership / lower-off state
+static RtwDetector s_rtw;
+static uint64_t s_rtw_clock_ms = 0;  // monotonic sample clock (+=40 @25Hz decimated)
+static uint8_t s_rtw_decim = 0;
+static bool s_light_owned = false;
+static uint64_t s_light_owned_ms = 0;
+static bool s_has_interact = false;
+static uint64_t s_last_interact_ms = 0;
+static AppTimer *s_lower_off_timer = NULL;
+#define LOWER_OFF_INTERACT_GUARD_MS 2000ULL
+static void mark_user_interaction(void);
+static void rtw_update_lying(void);
 
-// ---- v0.9.28 diagnostics (counters only; no detection-logic changes) ----
-typedef struct {
-  uint32_t magic;
-  int32_t today_a;        // today's lights via Path A
-  int32_t today_b;        // today's lights via Path B
-  int32_t today_day;      // epoch day of the today counters
-  int32_t sleep_cur;      // lights during the ongoing Health sleep session
-  int32_t sleep_last;     // lights during the last completed sleep session
-  uint32_t pause_start;   // last deep-sleep pause begin (epoch)
-  uint32_t pause_end;     // last deep-sleep pause end (epoch)
-  uint32_t ev_time[8];    // ring, newest at (ev_head-1)
-  uint8_t ev_path[8];     // 0=A, 1=B
-  uint8_t ev_sens[8];     // sensitivity tier at the time
-  uint8_t ev_head;        // next write index
-  uint8_t ev_n;           // valid entries (<=8)
-} DiagState;
-
-static DiagState s_diag;
-static bool s_diag_in_sleep = false;
-
-static void diag_save(void) {
-  persist_write_data(PERSIST_DIAG, &s_diag, sizeof(s_diag));
-}
-
-static void diag_clear(void) {
-  memset(&s_diag, 0, sizeof(s_diag));
-  s_diag.magic = DIAG_MAGIC;
-  diag_save();
-}
-
-static void diag_load(void) {
-  if (persist_read_data(PERSIST_DIAG, &s_diag, sizeof(s_diag)) != (int)sizeof(s_diag) ||
-      s_diag.magic != DIAG_MAGIC) {
-    memset(&s_diag, 0, sizeof(s_diag));
-    s_diag.magic = DIAG_MAGIC;
-  }
-}
-
-// Called ONLY where light_enable_interaction() actually fires. path: 0=A, 1=B.
-static void diag_record_light(int path) {
-  time_t now = time(NULL);
-  int32_t day = (int32_t)(now / 86400);
-  if (day != s_diag.today_day) {
-    s_diag.today_day = day;
-    s_diag.today_a = 0;
-    s_diag.today_b = 0;
-  }
-  if (path == 0) s_diag.today_a++; else s_diag.today_b++;
-  if (s_diag_in_sleep) s_diag.sleep_cur++;
-  int i = s_diag.ev_head;
-  s_diag.ev_time[i] = (uint32_t)now;
-  s_diag.ev_path[i] = (uint8_t)path;
-  s_diag.ev_sens[i] = (uint8_t)s_raise_sens;
-  s_diag.ev_head = (uint8_t)((i + 1) % 8);
-  if (s_diag.ev_n < 8) s_diag.ev_n++;
-  diag_save();
-}
 enum { WX_STYLE_SOLID = 0, WX_STYLE_SWISS = 1, WX_STYLE_COUNT };
 enum { PAGE_DATE, PAGE_WEATHER, PAGE_TREND, PAGE_FIT, PAGE_COUNT };
 #define PAGE_NONE PAGE_COUNT
@@ -318,27 +245,7 @@ static bool s_tap_subscribed = false;
 static bool s_hw_tap_subscribed = false;
 static bool s_has_tap = false;
 static uint32_t s_last_tap_ms = 0;
-static int s_smart_light = 0;
-
-// v0.9.25 dual-path wrist-raise detector state
-// Path A: absolute pose machine
-static bool s_pa_armed = false;
-static int s_pa_settle = 0;
-static int16_t s_pa_rx = 0, s_pa_ry = 0, s_pa_rz = 0;
-// Path B: relative rotation vs a still-window-refreshed resting baseline
-static bool s_rb_valid = false;
-static int32_t s_rb_bx = 0, s_rb_by = 0, s_rb_bz = 0;
-static int s_rb_still = 0;
-static int16_t s_rb_wx = 0, s_rb_wy = 0, s_rb_wz = 0;   // still-window anchor
-static bool s_rb_active = false;
-static uint64_t s_rb_start_ms = 0;
-static int s_rb_settle = 0;
-static uint64_t s_last_light_ms = 0;
-// hand-tremor ring: L1 second difference per sample, 0.44s window
-static int32_t s_d2_ring[WRB_TREMOR_SAMPLES];
-static int s_d2_idx = 0;
-static int s_d2_count = 0;
-static int64_t s_d2_sumsq = 0;
+static int s_smart_light = 1;   // cold-boot iron rule: fresh default = ON
 
 // v0.9.22 bezel-tap discriminator state
 static int16_t s_bh_x[BEZEL_HIST_LEN];
@@ -2178,6 +2085,7 @@ static void bezel_tap_verified(uint32_t now_ms) {
   if (s_has_tap && (uint32_t)(now_ms - s_last_tap_ms) < 350) return;
   s_last_tap_ms = now_ms;
   s_has_tap = true;
+  mark_user_interaction();   // page switch = user interaction (lower-off guard)
   advance_page();
 }
 
@@ -2249,6 +2157,79 @@ static void step_bezel_candidate(int16_t x, int16_t y, int16_t z, int jerk,
   if (pass) bezel_tap_verified(sample_ms);
 }
 
+// ---- v0.9.29: unified fire + controlled lower-off (RTW-style) ----
+static uint32_t lower_off_delay_ms(void) {
+  switch (s_lower_off_delay) {
+    case 2: return 3000U;
+    case 3: return 5000U;
+    case 4: return 8000U;
+    default: return 0U;  // 1 Now (and 0 Off never reaches the timer path)
+  }
+}
+
+static void cancel_lower_off_timer(void) {
+  if (s_lower_off_timer) {
+    app_timer_cancel(s_lower_off_timer);
+    s_lower_off_timer = NULL;
+  }
+}
+
+static void execute_lower_off(void) {
+  s_light_owned = false;
+  light_enable(false);
+}
+
+static void lower_off_delay_cb(void *ctx) {
+  (void)ctx;
+  s_lower_off_timer = NULL;
+  if (!s_smart_light || s_lower_off_delay == 0) { s_light_owned = false; return; }
+  if (s_has_interact && s_rtw_clock_ms >= s_last_interact_ms &&
+      (s_rtw_clock_ms - s_last_interact_ms) < LOWER_OFF_INTERACT_GUARD_MS) {
+    s_light_owned = false;
+    return;
+  }
+  if (rtw_detector_in_view(&s_rtw)) {
+    // wrist returned to the viewing pose during the delay: keep the light
+    rtw_detector_enter_viewing(&s_rtw, s_rtw_clock_ms);
+    return;
+  }
+  execute_lower_off();
+}
+
+static void mark_user_interaction(void) {
+  s_has_interact = true;
+  s_last_interact_ms = s_rtw_clock_ms;
+  cancel_lower_off_timer();
+  s_light_owned = false;   // user controls the light now; stop owning it
+}
+
+// Single fire point for Path R: Quiet Time check + ownership.
+// (Detection, cooldown, VIEWING latch and hysteresis all live in rtw_path.c.)
+static bool try_fire_smart_light(void) {
+  if (s_quiet_time && quiet_time_is_active()) {
+    APP_LOG(APP_LOG_LEVEL_INFO, "raise: blocked by QT gate (respect=%d qt_active=%d)",
+            (int)s_quiet_time, (int)quiet_time_is_active());
+    return false;
+  }
+  cancel_lower_off_timer();
+  s_light_owned = true;
+  s_light_owned_ms = s_rtw_clock_ms;
+  light_enable_interaction();
+  APP_LOG(APP_LOG_LEVEL_INFO, "raise: light fired (RTW)");
+  return true;
+}
+
+// Refresh Path R's nighttime LYING_VIEW box from the local clock.
+// Only enabled in With Lying mode (Stand/Sit keeps it off by definition).
+static void rtw_update_lying(void) {
+  time_t now = time(NULL);
+  struct tm *tmv = localtime(&now);
+  bool night = tmv && (raise_mode() == 1) &&
+               (tmv->tm_hour >= RTW_LYING_NIGHT_START_HOUR ||
+                tmv->tm_hour < RTW_LYING_NIGHT_END_HOUR);
+  rtw_detector_set_lying_view(&s_rtw, night);
+}
+
 static void accel_data_handler(AccelData *data, uint32_t num_samples) {
   if (!data || num_samples == 0) return;
   uint64_t batch_end_ms = bezel_now_ms();
@@ -2258,6 +2239,7 @@ static void accel_data_handler(AccelData *data, uint32_t num_samples) {
       s_accel_has_prev = false;
       s_accel_has_prev2 = false;
       bezel_reset_state();
+      rtw_detector_on_vibrate(&s_rtw, s_rtw_clock_ms);
       continue;
     }
     int16_t x = data[i].x;
@@ -2290,124 +2272,52 @@ static void accel_data_handler(AccelData *data, uint32_t num_samples) {
       }
     }
 
-    // v0.9.25 Smart Raise Light: dual-path detection. Either path confirmed
-    // -> light_enable_interaction() (system-managed duration). Never
-    // light_enable(false): we never cut a system-lit light.
-    if (s_smart_light && s_accel_has_prev) {
-      int jx = abs((int)x - (int)s_prev_x);
-      int jy = abs((int)y - (int)s_prev_y);
-      int jz = abs((int)z - (int)s_prev_z);
-      int wj = jx + jy + jz;
-
-      // hand-tremor ring update (L1 second difference per sample)
-      if (s_accel_has_prev2) {
-        int d2 = abs((int)x - 2 * (int)s_prev_x + (int)s_prev2_x) +
-                 abs((int)y - 2 * (int)s_prev_y + (int)s_prev2_y) +
-                 abs((int)z - 2 * (int)s_prev_z + (int)s_prev2_z);
-        int32_t old = s_d2_ring[s_d2_idx];
-        s_d2_sumsq += (int32_t)d2 * d2 - old * old;
-        s_d2_ring[s_d2_idx] = d2;
-        s_d2_idx = (s_d2_idx + 1) % WRB_TREMOR_SAMPLES;
-        if (s_d2_count < WRB_TREMOR_SAMPLES) s_d2_count++;
-      }
-
-      // ---- Path A: absolute pose machine (垂臂 -> 观看 -> 停稳) ----
-      if (z >= WRA_AWAY_Z_MIN) {
-        s_pa_armed = true;
-        s_pa_settle = 0;
-      } else if (s_pa_armed && z <= WRA_VIEW_Z_MAX) {
-        if (s_pa_settle == 0) {
-          s_pa_rx = x; s_pa_ry = y; s_pa_rz = z;
-          s_pa_settle = 1;
-        } else {
-          int adev = abs((int)x - (int)s_pa_rx) +
-                     abs((int)y - (int)s_pa_ry) +
-                     abs((int)z - (int)s_pa_rz);
-          if (adev > WRA_SETTLE_DEV) {
-            s_pa_rx = x; s_pa_ry = y; s_pa_rz = z;
-            s_pa_settle = 1;                       // still moving: re-anchor
-          } else if (++s_pa_settle >= wra_settle_samples()) {
-            s_pa_armed = false;
-            s_pa_settle = 0;
-            if (sample64 > s_last_light_ms + wr_cooldown_ms()) {
-              s_last_light_ms = sample64;
-              diag_record_light(0);
-              light_enable_interaction();
-            }
-          }
+    // v0.9.30 Smart Raise Light: Path R is the SOLE engine (RTW rev 15
+    // state machine @ 25 Hz via 2:1 decimation of the 50 Hz stream).
+    if (s_smart_light) {
+      s_rtw_decim ^= 1;
+      if (s_rtw_decim == 0) {
+        s_rtw_clock_ms += RTW_SAMPLE_INTERVAL_MS;
+        if (!s_lower_off_timer && s_light_owned &&
+            s_rtw_clock_ms > s_light_owned_ms + (uint64_t)RTW_INTERACTION_RELEASE_MS) {
+          // ownership window expired: release, never touch this light again
+          s_light_owned = false;
+          rtw_detector_release_view(&s_rtw);
         }
-      }
-
-      // ---- Path B: relative rotation vs still-window-refreshed baseline ----
-      // Disabled entirely in Conservative mode (that mode is byte-for-byte
-      // the v0.9.23 pose machine; lying down intentionally stays dark).
-      if (s_raise_sens == 0) {
-        // conservative: Path B off
-      } else if (!s_rb_active) {
-        if (wj <= WRB_STILL_JERK_MG) {
-          if (z > WRA_VIEW_Z_MAX) {
-            // outside viewing pose: still-window re-anchor (RTW-style).
-            // A raise breaks the window and freezes the baseline below.
-            if (s_rb_still == 0) { s_rb_wx = x; s_rb_wy = y; s_rb_wz = z; }
-            int wdrift = abs((int)x - (int)s_rb_wx) +
-                         abs((int)y - (int)s_rb_wy) +
-                         abs((int)z - (int)s_rb_wz);
-            if (wdrift <= WRB_REFILL_DRIFT_MG) {
-              if (++s_rb_still >= WRB_REFILL_SAMPLES) {
-                s_rb_bx = x; s_rb_by = y; s_rb_bz = z;
-                s_rb_valid = true;
+        RtwEvent rtw_ev = rtw_detector_update(&s_rtw, x, y, z, s_rtw_clock_ms, false);
+        // delayed lower-off pending but wrist returned to view: keep light on
+        if (s_lower_off_timer && rtw_detector_in_view(&s_rtw)) {
+          cancel_lower_off_timer();
+          rtw_detector_enter_viewing(&s_rtw, s_rtw_clock_ms);
+        }
+        if (rtw_ev == RTW_EVENT_RAISE) {
+          if (!try_fire_smart_light()) {
+            rtw_detector_release_view(&s_rtw);
+          }
+        } else if (rtw_ev == RTW_EVENT_LOWERED) {
+          if (s_rtw.lowered_fully) {
+            uint64_t age_ms = s_light_owned
+                ? (s_rtw_clock_ms - s_light_owned_ms) : 99999ULL;
+            bool guarded = (s_lower_off_delay == 0) || !s_light_owned ||
+                age_ms > (uint64_t)RTW_INTERACTION_RELEASE_MS ||
+                (s_has_interact && s_rtw_clock_ms >= s_last_interact_ms &&
+                 (s_rtw_clock_ms - s_last_interact_ms) < LOWER_OFF_INTERACT_GUARD_MS) ||
+                (window_stack_get_top_window() != s_window);
+            if (!guarded) {
+              uint32_t d_ms = lower_off_delay_ms();
+              if (d_ms == 0U) {
+                execute_lower_off();
+              } else {
+                cancel_lower_off_timer();
+                s_lower_off_timer = app_timer_register(d_ms, lower_off_delay_cb, NULL);
+                if (!s_lower_off_timer) execute_lower_off();
               }
             } else {
-              s_rb_still = 0;                    // drifted: restart window
+              s_light_owned = false;
             }
           } else {
-            s_rb_still = 0;                      // viewing pose: never re-anchor
+            s_light_owned = false;
           }
-        } else {
-          s_rb_still = 0;
-          if (s_rb_valid) {
-            // rotation starts: FREEZE the baseline right here
-            s_rb_active = true;
-            s_rb_start_ms = sample64;
-            s_rb_settle = 0;
-          }
-        }
-      } else {
-        if (sample64 > s_rb_start_ms + WRB_RAISE_WINDOW_MS) {
-          // window expired: baseline stays; re-anchors on next still window
-          s_rb_active = false;
-          s_rb_still = 0;
-          s_rb_settle = 0;
-        } else if (vec_cos_angle(s_rb_bx, s_rb_by, s_rb_bz, x, y, z) <= wrb_raise_cos()) {
-          if (wj <= WRB_SETTLE_JERK_MG) {
-            if (++s_rb_settle >= WRB_TREMOR_SAMPLES &&
-                s_d2_count >= WRB_TREMOR_SAMPLES) {
-              // ~0.44s settled at the new pose: hand-tremor check (RTW-style)
-              bool held = s_d2_sumsq >= (int64_t)WRB_TREMOR_SAMPLES *
-                                        WRB_TREMOR_RMS_MG * WRB_TREMOR_RMS_MG;
-              int32_t nx = x, ny = y, nz = z;
-              s_rb_active = false;
-              s_rb_still = 0;
-              s_rb_settle = 0;
-              if (held) {
-                // hand held in the air: genuine raise-to-view
-                if (sample64 > s_last_light_ms + wr_cooldown_ms()) {
-                  s_last_light_ms = sample64;
-                  diag_record_light(1);
-                  light_enable_interaction();
-                }
-              } else {
-                // palm resting face-up on the bed: too still to be held.
-                // Adopt it as the new resting baseline; do NOT light.
-                s_rb_bx = nx; s_rb_by = ny; s_rb_bz = nz;
-                s_rb_valid = true;
-              }
-            }
-          } else {
-            s_rb_settle = 0;
-          }
-        } else {
-          s_rb_settle = 0;
         }
       }
     }
@@ -2438,7 +2348,7 @@ static void tap_handler(AccelAxisType axis, int32_t direction) {
 
 static void apply_tap_settings(void) {
   s_has_tap = false;
-  bool want_data = ((s_tap_mode != TAP_OFF) || s_smart_light) && !s_in_deep_sleep;
+  bool want_data = (s_tap_mode != TAP_OFF) || s_smart_light;
   if (!want_data) {
     if (s_tap_subscribed) {
       accel_tap_service_unsubscribe();
@@ -2452,15 +2362,10 @@ static void apply_tap_settings(void) {
     bezel_reset_state();
     s_accel_has_prev = false;
     s_accel_has_prev2 = false;
-    s_pa_armed = false;
-    s_pa_settle = 0;
-    s_rb_valid = false;
-    s_rb_active = false;
-    s_rb_still = 0;
-    s_rb_settle = 0;
-    s_d2_idx = 0;
-    s_d2_count = 0;
-    s_d2_sumsq = 0;
+    cancel_lower_off_timer();
+    s_light_owned = false;
+    s_rtw_decim = 1;
+    rtw_detector_resume(&s_rtw);
     accel_service_set_sampling_rate(ACCEL_SAMPLING_50HZ);
     accel_data_service_subscribe(BEZEL_ACCEL_BATCH_SIZE, accel_data_handler);
     s_tap_subscribed = true;
@@ -2472,33 +2377,6 @@ static void apply_tap_settings(void) {
   } else if (s_tap_mode == TAP_OFF && s_hw_tap_subscribed) {
     accel_tap_service_unsubscribe();
     s_hw_tap_subscribed = false;
-  }
-}
-
-// Reply to a diagnostics request from the settings page: counters + pause
-// window + last-8 ring (events as one cstring "MM-DD HH:mm,path,sens;...").
-static void send_diag(void) {
-  char ev[160];
-  int off = 0;
-  ev[0] = '\0';
-  int n = s_diag.ev_n;
-  for (int k = 0; k < n && off < (int)sizeof(ev) - 24; k++) {
-    int idx = (s_diag.ev_head - 1 - k + 16) % 8;
-    time_t t = (time_t)s_diag.ev_time[idx];
-    struct tm *tmv = localtime(&t);
-    off += snprintf(ev + off, sizeof(ev) - off, "%02d-%02d %02d:%02d,%d,%d;",
-                    tmv->tm_mon + 1, tmv->tm_mday, tmv->tm_hour, tmv->tm_min,
-                    (int)s_diag.ev_path[idx], (int)s_diag.ev_sens[idx]);
-  }
-  DictionaryIterator *iter;
-  if (app_message_outbox_begin(&iter) == APP_MSG_OK) {
-    dict_write_int32(iter, MESSAGE_KEY_DiagTodayA, s_diag.today_a);
-    dict_write_int32(iter, MESSAGE_KEY_DiagTodayB, s_diag.today_b);
-    dict_write_int32(iter, MESSAGE_KEY_DiagSleepLast, s_diag.sleep_last);
-    dict_write_uint32(iter, MESSAGE_KEY_DiagPauseStart, s_diag.pause_start);
-    dict_write_uint32(iter, MESSAGE_KEY_DiagPauseEnd, s_diag.pause_end);
-    dict_write_cstring(iter, MESSAGE_KEY_DiagEvents, ev);
-    app_message_outbox_send();
   }
 }
 
@@ -2527,6 +2405,7 @@ static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
   if (tick_time->tm_min % 30 == 0) {
     request_weather();
   }
+  rtw_update_lying();   // night LYING_VIEW box follows the local clock
   request_glucose();
   layer_mark_dirty(s_canvas);
 }
@@ -2536,39 +2415,7 @@ static void battery_handler(BatteryChargeState state) {
   layer_mark_dirty(s_canvas);
 }
 
-// Re-peek Pebble Health's current activities: enter/leave deep sleep pauses /
-// resumes the whole accel pipeline through apply_tap_settings(). Resubscribe
-// after wake re-initializes all discriminator state (clean recovery).
-static void update_sleep_pause(void) {
-  HealthActivityMask act = health_service_peek_current_activities();
-  // diagnostics: sleep-session light counter (any Health sleep activity)
-  bool in_sleep = (act & (HealthActivitySleep | HealthActivityRestfulSleep)) != 0;
-  if (in_sleep && !s_diag_in_sleep) {
-    s_diag.sleep_cur = 0;
-    diag_save();
-  } else if (!in_sleep && s_diag_in_sleep) {
-    s_diag.sleep_last = s_diag.sleep_cur;
-    diag_save();
-  }
-  s_diag_in_sleep = in_sleep;
-  bool deep = s_sleep_pause && (act & HealthActivityRestfulSleep);
-  if (deep != s_in_deep_sleep) {
-    s_in_deep_sleep = deep;
-    // diagnostics: record the deep-sleep pause window
-    if (deep) {
-      s_diag.pause_start = (uint32_t)time(NULL);
-    } else {
-      s_diag.pause_end = (uint32_t)time(NULL);
-    }
-    diag_save();
-    apply_tap_settings();
-  }
-}
-
 static void health_handler(HealthEventType event, void *context) {
-  if (event == HealthEventSleepUpdate || event == HealthEventSignificantUpdate) {
-    update_sleep_pause();
-  }
   if (event == HealthEventHRVUpdate || event == HealthEventHeartRateUpdate) {
     if (s_canvas) layer_mark_dirty(s_canvas);
   }
@@ -2700,23 +2547,30 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     apply_tap_settings();
   }
   if ((tp = dict_find(iter, MESSAGE_KEY_RaiseSensitivity))) {
+    // v0.9.29: scene modes; stored value normalized to 0/1 (legacy 2 -> 1)
     int v = tuple_int(tp, s_raise_sens);
+    s_raise_sens = (v <= 0) ? 0 : 1;
+    persist_write_int(PERSIST_RAISE_SENS, s_raise_sens);
+    rtw_update_lying();
+  }
+  if ((tp = dict_find(iter, MESSAGE_KEY_ViewAngle))) {
+    int v = tuple_int(tp, s_view_angle);
     if (v < 0) v = 0;
     if (v > 2) v = 2;
-    s_raise_sens = v;
-    persist_write_int(PERSIST_RAISE_SENS, s_raise_sens);
+    s_view_angle = v;
+    persist_write_int(PERSIST_VIEW_ANGLE, s_view_angle);
+    rtw_detector_set_view_angle(&s_rtw, (unsigned)s_view_angle);
   }
-  if ((tp = dict_find(iter, MESSAGE_KEY_SleepPause))) {
-    s_sleep_pause = tuple_int(tp, s_sleep_pause) ? true : false;
-    persist_write_int(PERSIST_SLEEP_PAUSE, s_sleep_pause);
-    update_sleep_pause();
+  if ((tp = dict_find(iter, MESSAGE_KEY_LowerOff))) {
+    int v = tuple_int(tp, s_lower_off_delay);
+    if (v < 0) v = 1;
+    if (v > 4) v = 4;
+    s_lower_off_delay = v;
+    persist_write_int(PERSIST_LOWER_OFF, s_lower_off_delay);
   }
-  if (dict_find(iter, MESSAGE_KEY_DiagClear)) {
-    diag_clear();
-    send_diag();
-  }
-  if (dict_find(iter, MESSAGE_KEY_DiagRequest)) {
-    send_diag();
+  if ((tp = dict_find(iter, MESSAGE_KEY_RespectQuietTime))) {
+    s_quiet_time = tuple_int(tp, s_quiet_time) ? true : false;
+    persist_write_int(PERSIST_QUIET_TIME, s_quiet_time);
   }
   if ((tp = dict_find(iter, MESSAGE_KEY_ShowAlarm))) {
     int v = tuple_int(tp, s_show_alarm);
@@ -3003,9 +2857,20 @@ static void init(void) {
   // users who never stored a value; stored user values are always respected
   // (load_persist_int only falls back to the default when the key is absent).
   load_persist_int(PERSIST_SMART_LIGHT, &s_smart_light, 0, 1, 1);
-  load_persist_int(PERSIST_RAISE_SENS, &s_raise_sens, 0, 2, 0);
-  load_persist_int(PERSIST_SLEEP_PAUSE, (int *)&s_sleep_pause, 0, 1, 1);
-  diag_load();
+  load_persist_int(PERSIST_RAISE_SENS, &s_raise_sens, 0, 2, 1);
+  // v0.9.29: normalize legacy tier 2 (Aggressive) into mode 1 (With Lying)
+  if (s_raise_sens > 1) s_raise_sens = 1;
+  load_persist_int(PERSIST_VIEW_ANGLE, &s_view_angle, 0, 2, 0);
+  load_persist_int(PERSIST_LOWER_OFF, &s_lower_off_delay, 0, 4, 1);
+  {
+    int qt = 0;
+    load_persist_int(PERSIST_QUIET_TIME, &qt, 0, 1, 0);
+    s_quiet_time = (qt != 0);
+  }
+  // Path R: RTW Normal mapping (420 mg rotation, 3-sample confirm)
+  rtw_detector_init(&s_rtw, RTW_DEFAULT_CONFIRM_SAMPLES, RTW_ROTATION_TOTAL_MG);
+  rtw_detector_set_view_angle(&s_rtw, (unsigned)s_view_angle);
+  rtw_update_lying();
   load_persist_int(PERSIST_SHOW_ALARM, &s_show_alarm, 0, 1, 0);
   load_persist_int(PERSIST_COLOR_ACCENTS, &s_color_accents, 0, 1, 0);
   load_persist_int(PERSIST_INTRO_ANIM, &s_intro_anim, INTRO_ANIM_OFF, INTRO_ANIM_COUNT - 1, INTRO_ANIM_DOTBYDOT);
@@ -3109,10 +2974,8 @@ static void init(void) {
     s_health_subscribed = true;
     health_service_set_hrv_sample_period(60);
   }
-  // Initial deep-sleep peek BEFORE the first accel subscription: launching
-  // (or returning to the face) during deep sleep must start paused.
-  update_sleep_pause();
   apply_tap_settings();
+  APP_LOG(APP_LOG_LEVEL_INFO, "init: v0.9.32 smart=%d mode=%d angle=%d", (int)s_smart_light, raise_mode(), s_view_angle);
   if (s_bmode == BMODE_ROTATE && s_active_n > 1) {
     s_rot_timer = app_timer_register(rotate_interval_ms(), rotate_callback, NULL);
   }
@@ -3137,6 +3000,7 @@ static void deinit(void) {
   }
   if (s_rot_timer) { app_timer_cancel(s_rot_timer); s_rot_timer = NULL; }
   if (s_blink_timer) { app_timer_cancel(s_blink_timer); s_blink_timer = NULL; }
+  cancel_lower_off_timer();
   battery_state_service_unsubscribe();
   tick_timer_service_unsubscribe();
   if (s_tap_subscribed) {
