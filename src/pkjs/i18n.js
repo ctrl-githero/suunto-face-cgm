@@ -97,8 +97,8 @@ var I18N = {
     },
     IntroAnim: {
       label: '动画效果',
-      description: '仅在从系统菜单返回表盘时播放一次，不影响表盘内切页与走时',
-      options: ['关', '点阵汇聚', '段码点亮', '点阵逐点']
+      description: '从系统菜单返回表盘时播放一次；保存后表盘会立即实播一遍所选动效',
+      options: ['关', '雷达扫描', '棋盘觉醒', '星尘归位', '信号锁定']
     },
     TimeFmt: {
       label: '时间制式',
@@ -129,7 +129,7 @@ var I18N = {
     },
     BottomMode: {
       label: '底部功能区模式',
-      options: ['自动轮询切换', '固定显示单页', '默认首页（切页后自动返回）']
+      options: ['自动轮询切换', '默认首页（切页后自动返回）']
     },
     TapMode: {
       label: '甩腕 / 轻敲切页',
@@ -141,7 +141,7 @@ var I18N = {
       options: ['5 秒', '8 秒', '15 秒', '30 秒', '60 秒']
     },
     BottomPage: {
-      label: '默认 / 固定显示页',
+      label: '默认首页',
       options: ['日期 (DATE)', '天气详情 (WEATHER)', '12小时温度趋势 (TREND)', '运动健康 (FIT)']
     },
     pageSlots: ['第 1 页', '第 2 页', '第 3 页', '第 4 页'],
@@ -212,8 +212,8 @@ var I18N = {
     },
     IntroAnim: {
       label: '動畫效果',
-      description: '僅在從系統選單返回錶面時播放一次，不影響錶面內切頁與走時',
-      options: ['關閉', '點陣匯聚', '段碼點亮', '點陣逐點']
+      description: '從系統選單返回錶盤時播放一次；儲存後錶盤會立即實播一遍所選動效',
+      options: ['關', '雷達掃描', '棋盤覺醒', '星塵歸位', '信號鎖定']
     },
     TimeFmt: {
       label: '時間制式',
@@ -244,7 +244,7 @@ var I18N = {
     },
     BottomMode: {
       label: '底部功能區模式',
-      options: ['自動輪換切換', '固定顯示單頁', '預設首頁（切頁後自動返回）']
+      options: ['自動輪換切換', '預設首頁（切頁後自動返回）']
     },
     TapMode: {
       label: '甩腕 / 輕敲切頁',
@@ -256,7 +256,7 @@ var I18N = {
       options: ['5 秒', '8 秒', '15 秒', '30 秒', '60 秒']
     },
     BottomPage: {
-      label: '預設 / 固定顯示頁',
+      label: '預設首頁',
       options: ['日期 (DATE)', '天氣詳情 (WEATHER)', '12小時溫度趨勢 (TREND)', '運動健康 (FIT)']
     },
     pageSlots: ['第 1 頁', '第 2 頁', '第 3 頁', '第 4 頁'],
@@ -316,8 +316,8 @@ var I18N = {
     },
     IntroAnim: {
       label: 'Animation Style',
-      description: 'Plays once when returning to the watchface from the system menu; does not affect in-face page switches.',
-      options: ['Off', 'Dot Converge', 'Segment Light-Up', 'Dot by Dot']
+      description: 'Plays once when returning from the system menu; saving settings immediately replays the selected animation on the watch',
+      options: ['Off', 'Radar Sweep', 'Checker Ignite', 'Stardust Return', 'Glitch Lock']
     },
     TimeFmt: {
       label: 'Time Format',
@@ -348,7 +348,7 @@ var I18N = {
     },
     BottomMode: {
       label: 'Bottom Deck Mode',
-      options: ['Auto Rotate', 'Fixed Page', 'Home Page (Auto Return)']
+      options: ['Auto Rotate', 'Home Page (Auto Return)']
     },
     TapMode: {
       label: 'Wrist Flick / Tap',
@@ -360,7 +360,7 @@ var I18N = {
       options: ['5 sec', '8 sec', '15 sec', '30 sec', '60 sec']
     },
     BottomPage: {
-      label: 'Default / Fixed Page',
+      label: 'Home Page',
       options: ['Date (DATE)', 'Weather (WEATHER)', '12h Temp Trend (TREND)', 'Fitness (FIT)']
     },
     pageSlots: ['Page 1', 'Page 2', 'Page 3', 'Page 4'],
@@ -431,8 +431,8 @@ var I18N = {
     },
     IntroAnim: {
       label: 'アニメーション効果',
-      description: 'システムメニューからウォッチフェイスに戻る際に一度だけ再生されます。通常の時刻更新やページ切替には影響しません。',
-      options: ['オフ', 'ドット収束', 'セグメント点灯', 'ドット逐次点灯']
+      description: 'システムメニューから文字盤に戻るときに1回再生。設定を保存すると選択したアニメーションが時計ですぐに再再生されます',
+      options: ['オフ', 'レーダースイープ', 'チェッカー点火', 'スターダスト帰還', 'グリッチロック']
     },
     TimeFmt: {
       label: '時刻形式',
@@ -463,7 +463,7 @@ var I18N = {
     },
     BottomMode: {
       label: '下部パネルモード',
-      options: ['自動切替', '単一ページ固定', 'ホーム固定（切替後に自動復帰）']
+      options: ['自動切替', 'ホーム固定（切替後に自動復帰）']
     },
     TapMode: {
       label: '手首フリック / タップ切替',
@@ -475,7 +475,7 @@ var I18N = {
       options: ['5秒', '8秒', '15秒', '30秒', '60秒']
     },
     BottomPage: {
-      label: '標準 / 固定表示ページ',
+      label: 'ホームページ',
       options: ['日付 (DATE)', '天気 (WEATHER)', '12時間気温推移 (TREND)', 'フィットネス (FIT)']
     },
     pageSlots: ['1 ページ目', '2 ページ目', '3 ページ目', '4 ページ目'],
@@ -534,8 +534,8 @@ var I18N = {
     },
     IntroAnim: {
       label: '애니메이션 효과',
-      description: '시스템 메뉴에서 워치페이스로 돌아올 때 한 번만 재생되며 일반 화면 전환에는 영향을 주지 않습니다.',
-      options: ['끄기', '도트 수렴', '세그먼트 점등', '도트 순차 점등']
+      description: '시스템 메뉴에서 워치페이스로 돌아올 때 한 번 재생됩니다. 설정을 저장하면 선택한 애니메이션이 워치에서 즉시 다시 재생됩니다',
+      options: ['끄기', '레이더 스윕', '체커 점화', '스타더스트 귀환', '글리치 락']
     },
     TimeFmt: {
       label: '시간 형식',
@@ -566,7 +566,7 @@ var I18N = {
     },
     BottomMode: {
       label: '하단 패널 모드',
-      options: ['자동 순환', '단일 페이지 고정', '홈 페이지 (전환 후 자동 복귀)']
+      options: ['자동 순환', '홈 페이지 (전환 후 자동 복귀)']
     },
     TapMode: {
       label: '손목 흔들기 / 탭 전환',
@@ -578,7 +578,7 @@ var I18N = {
       options: ['5초', '8초', '15초', '30초', '60초']
     },
     BottomPage: {
-      label: '기본 / 고정 표시 페이지',
+      label: '홈 페이지',
       options: ['날짜 (DATE)', '날씨 (WEATHER)', '12시간 기온 추세 (TREND)', '피트니스 (FIT)']
     },
     pageSlots: ['1번째 페이지', '2번째 페이지', '3번째 페이지', '4번째 페이지'],
@@ -637,8 +637,8 @@ var I18N = {
     },
     IntroAnim: {
       label: 'Animationseffekt',
-      description: 'Wird nur einmal beim Zurückkehren aus dem Systemmenü abgespielt; beeinflusst keine Seitenwechsel im Zifferblatt.',
-      options: ['Aus', 'Punkt-Sweep', 'Segment-Aufbau', 'Punkt für Punkt']
+      description: 'Wird einmal beim Zurückkehren aus dem Systemmenü abgespielt; beim Speichern wird die gewählte Animation sofort auf der Uhr abgespielt',
+      options: ['Aus', 'Radar-Sweep', 'Schachbrett-Erwachen', 'Sternenstaub', 'Signal-Lock']
     },
     TimeFmt: {
       label: 'Zeitformat',
@@ -669,7 +669,7 @@ var I18N = {
     },
     BottomMode: {
       label: 'Modus der unteren Anzeige',
-      options: ['Automatischer Wechsel', 'Feste Seite', 'Startseite (automatisch zurück)']
+      options: ['Automatischer Wechsel', 'Startseite (automatisch zurück)']
     },
     TapMode: {
       label: 'Handgelenksdreh / Tippen',
@@ -681,7 +681,7 @@ var I18N = {
       options: ['5 Sek.', '8 Sek.', '15 Sek.', '30 Sek.', '60 Sek.']
     },
     BottomPage: {
-      label: 'Standard- / Feste Seite',
+      label: 'Startseite',
       options: ['Datum (DATE)', 'Wetter (WEATHER)', '12h-Temperaturtrend (TREND)', 'Fitness (FIT)']
     },
     pageSlots: ['Seite 1', 'Seite 2', 'Seite 3', 'Seite 4'],
@@ -742,8 +742,8 @@ var I18N = {
     },
     IntroAnim: {
       label: 'Style d’animation',
-      description: 'Joue une seule fois en revenant du menu système ; sans effet sur les changements de page internes.',
-      options: ['Désactivée', 'Balayage de points', 'Segments progressifs', 'Point par point']
+      description: 'Jouée une fois au retour du menu système ; l’enregistrement des réglages rejoue immédiatement l’animation choisie sur la montre',
+      options: ['Arrêt', 'Pluie de pixels', 'Balayage radar', 'Damier', 'Poussière d\'étoiles', 'Verrou signal']
     },
     TimeFmt: {
       label: 'Format de l’heure',
@@ -774,7 +774,7 @@ var I18N = {
     },
     BottomMode: {
       label: 'Mode de la zone inférieure',
-      options: ['Rotation automatique', 'Page fixe', 'Page d’accueil (retour auto)']
+      options: ['Rotation automatique', 'Page d’accueil (retour auto)']
     },
     TapMode: {
       label: 'Poignet / Tapotement',
@@ -786,7 +786,7 @@ var I18N = {
       options: ['5 s', '8 s', '15 s', '30 s', '60 s']
     },
     BottomPage: {
-      label: 'Page par défaut / fixe',
+      label: 'Page d’accueil',
       options: ['Date (DATE)', 'Météo (WEATHER)', 'Tendance 12h (TREND)', 'Forme (FIT)']
     },
     pageSlots: ['Page 1', 'Page 2', 'Page 3', 'Page 4'],
@@ -845,8 +845,8 @@ var I18N = {
     },
     IntroAnim: {
       label: 'Estilo de animación',
-      description: 'Se reproduce una sola vez al volver desde el menú del sistema; no afecta al cambio de páginas.',
-      options: ['Desactivada', 'Barrido de puntos', 'Encendido por segmentos', 'Punto por punto']
+      description: 'Se reproduce una vez al volver del menú del sistema; al guardar, la animación elegida se reproduce de inmediato en el reloj',
+      options: ['Apagado', 'Barrido radar', 'Tablero', 'Polvo estelar', 'Bloqueo de señal']
     },
     TimeFmt: {
       label: 'Formato de hora',
@@ -877,7 +877,7 @@ var I18N = {
     },
     BottomMode: {
       label: 'Modo del panel inferior',
-      options: ['Rotación automática', 'Página fija', 'Página inicial (retorno auto)']
+      options: ['Rotación automática', 'Página inicial (retorno auto)']
     },
     TapMode: {
       label: 'Giro de muñeca / Toque',
@@ -889,7 +889,7 @@ var I18N = {
       options: ['5 s', '8 s', '15 s', '30 s', '60 s']
     },
     BottomPage: {
-      label: 'Página predeterminada / fija',
+      label: 'Página inicial',
       options: ['Fecha (DATE)', 'Clima (WEATHER)', 'Tendencia 12h (TREND)', 'Actividad (FIT)']
     },
     pageSlots: ['Página 1', 'Página 2', 'Página 3', 'Página 4'],
@@ -948,8 +948,8 @@ var I18N = {
     },
     IntroAnim: {
       label: 'Stile animazione',
-      description: 'Riproduce una volta rientrando dal menu di sistema; non influisce sui cambi pagina.',
-      options: ['Disattiva', 'Convergenza punti', 'Accensione segmenti', 'Punto per punto']
+      description: 'Viene riprodotta una volta al ritorno dal menu di sistema; salvando, l’animazione scelta viene riprodotta subito sull’orologio',
+      options: ['Spento', 'Scansione radar', 'Scacchiera', 'Polvere di stelle', 'Blocco segnale']
     },
     TimeFmt: {
       label: 'Formato ora',
@@ -980,7 +980,7 @@ var I18N = {
     },
     BottomMode: {
       label: 'Modalità pannello inferiore',
-      options: ['Rotazione automatica', 'Pagina fissa', 'Pagina home (ritorno auto)']
+      options: ['Rotazione automatica', 'Pagina home (ritorno auto)']
     },
     TapMode: {
       label: 'Rotazione polso / Tocco',
@@ -992,7 +992,7 @@ var I18N = {
       options: ['5 sec', '8 sec', '15 sec', '30 sec', '60 sec']
     },
     BottomPage: {
-      label: 'Pagina predefinita / fissa',
+      label: 'Pagina home',
       options: ['Data (DATE)', 'Meteo (WEATHER)', 'Trend 12h (TREND)', 'Fitness (FIT)']
     },
     pageSlots: ['Pagina 1', 'Pagina 2', 'Pagina 3', 'Pagina 4'],
@@ -1051,8 +1051,8 @@ var I18N = {
     },
     IntroAnim: {
       label: 'Estilo da animação',
-      description: 'Executa uma vez ao retornar do menu do sistema; não afeta a troca interna de páginas.',
-      options: ['Desativada', 'Varredura de pontos', 'Acendimento por segmentos', 'Ponto a ponto']
+      description: 'Reproduz uma vez ao voltar do menu do sistema; ao salvar, a animação escolhida é reproduzida imediatamente no relógio',
+      options: ['Desligado', 'Varredura radar', 'Tabuleiro', 'Poeira estelar', 'Bloqueio de sinal']
     },
     TimeFmt: {
       label: 'Formato de hora',
@@ -1083,7 +1083,7 @@ var I18N = {
     },
     BottomMode: {
       label: 'Modo do painel inferior',
-      options: ['Rotação automática', 'Página fixa', 'Página inicial (retorno auto)']
+      options: ['Rotação automática', 'Página inicial (retorno auto)']
     },
     TapMode: {
       label: 'Giro de pulso / Toque',
@@ -1095,7 +1095,7 @@ var I18N = {
       options: ['5 seg', '8 seg', '15 seg', '30 seg', '60 seg']
     },
     BottomPage: {
-      label: 'Página padrão / fixa',
+      label: 'Página inicial',
       options: ['Data (DATE)', 'Clima (WEATHER)', 'Tendência 12h (TREND)', 'Atividade (FIT)']
     },
     pageSlots: ['Página 1', 'Página 2', 'Página 3', 'Página 4'],
@@ -1154,8 +1154,8 @@ var I18N = {
     },
     IntroAnim: {
       label: 'Animatiestijl',
-      description: 'Speelt eenmaal af bij terugkeer uit het systeemmenu; heeft geen invloed op paginawissels.',
-      options: ['Uit', 'Punt-veeg', 'Segment-opbouw', 'Punt voor punt']
+      description: 'Speelt één keer bij terugkeer uit het systeemmenu; bij het opslaan wordt de gekozen animatie direct op het horloge afgespeeld',
+      options: ['Uit', 'Radarsweep', 'Dambord', 'Sterrenstof', 'Signaalvergrendeling']
     },
     TimeFmt: {
       label: 'Tijdnotatie',
@@ -1186,7 +1186,7 @@ var I18N = {
     },
     BottomMode: {
       label: 'Onderste paneelmodus',
-      options: ['Automatisch wisselen', 'Vaste pagina', 'Startpagina (auto terug)']
+      options: ['Automatisch wisselen', 'Startpagina (auto terug)']
     },
     TapMode: {
       label: 'Polsbeweging / Tikken',
@@ -1198,7 +1198,7 @@ var I18N = {
       options: ['5 sec', '8 sec', '15 sec', '30 sec', '60 sec']
     },
     BottomPage: {
-      label: 'Standaard / vaste pagina',
+      label: 'Startpagina',
       options: ['Datum (DATE)', 'Weer (WEATHER)', '12u-temperatuurtrend (TREND)', 'Fitness (FIT)']
     },
     pageSlots: ['Pagina 1', 'Pagina 2', 'Pagina 3', 'Pagina 4'],
@@ -1257,8 +1257,8 @@ var I18N = {
     },
     IntroAnim: {
       label: 'Эффект анимации',
-      description: 'Проигрывается один раз при возврате из системного меню; не влияет на переключение страниц.',
-      options: ['Выкл', 'Сборка точками', 'Зажигание сегментов', 'Точка за точкой']
+      description: 'Проигрывается один раз при возврате из системного меню; после сохранения выбранная анимация сразу проигрывается на часах',
+      options: ['Выкл', 'Радарная развёртка', 'Шахматное пробуждение', 'Звёздная пыль', 'Захват сигнала']
     },
     TimeFmt: {
       label: 'Формат времени',
@@ -1289,7 +1289,7 @@ var I18N = {
     },
     BottomMode: {
       label: 'Режим нижней панели',
-      options: ['Автопереключение', 'Фиксированная страница', 'Главная (автовозврат)']
+      options: ['Автопереключение', 'Главная (автовозврат)']
     },
     TapMode: {
       label: 'Взмах / постукивание',
@@ -1301,7 +1301,7 @@ var I18N = {
       options: ['5 сек', '8 сек', '15 сек', '30 сек', '60 сек']
     },
     BottomPage: {
-      label: 'Основная / фиксированная страница',
+      label: 'Главная страница',
       options: ['Дата (DATE)', 'Погода (WEATHER)', 'Тренд темп. 12ч (TREND)', 'Фитнес (FIT)']
     },
     pageSlots: ['Страница 1', 'Страница 2', 'Страница 3', 'Страница 4'],
@@ -1360,8 +1360,8 @@ var I18N = {
     },
     IntroAnim: {
       label: 'Animaatiotyyli',
-      description: 'Toistetaan kerran palattaessa järjestelmävalikosta; ei vaikuta kellotaulun sivunvaihtoihin.',
-      options: ['Pois', 'Pistepyyhkäisy', 'Segmenttisytytys', 'Piste pisteeltä']
+      description: 'Toistuu kerran palattaessa järjestelmävalikosta; tallennus toistaa valitun animaation heti kellossa',
+      options: ['Pois', 'Tutkapyyhkäisy', 'Ruutukuvio', 'Tähtipöly', 'Signaalilukko']
     },
     TimeFmt: {
       label: 'Ajan muoto',
@@ -1392,7 +1392,7 @@ var I18N = {
     },
     BottomMode: {
       label: 'Alapaneelin tila',
-      options: ['Automaattinen kierto', 'Kiinteä sivu', 'Kotisivu (automaattinen paluu)']
+      options: ['Automaattinen kierto', 'Kotisivu (automaattinen paluu)']
     },
     TapMode: {
       label: 'Ranneliike / Napautus',
@@ -1404,7 +1404,7 @@ var I18N = {
       options: ['5 s', '8 s', '15 s', '30 s', '60 s']
     },
     BottomPage: {
-      label: 'Oletus- / kiinteä sivu',
+      label: 'Kotisivu',
       options: ['Päivämäärä (DATE)', 'Sää (WEATHER)', '12 h lämpötilatrendi (TREND)', 'Aktiivisuus (FIT)']
     },
     pageSlots: ['Sivu 1', 'Sivu 2', 'Sivu 3', 'Sivu 4'],
@@ -1463,8 +1463,8 @@ var I18N = {
     },
     IntroAnim: {
       label: 'Styl animacji',
-      description: 'Odtwarzana raz po powrocie z menu systemowego; nie wpływa na przełączanie stron na tarczy.',
-      options: ['Wył.', 'Zamiatanie punktów', 'Zapalanie segmentów', 'Punkt po punkcie']
+      description: 'Odtwarzana raz przy powrocie z menu systemowego; zapis natychmiast odtwarza wybraną animację na zegarku',
+      options: ['Wył.', 'Zamiatanie radarowe', 'Szachownica', 'Gwiezdny pył', 'Blokada sygnału']
     },
     TimeFmt: {
       label: 'Format czasu',
@@ -1495,7 +1495,7 @@ var I18N = {
     },
     BottomMode: {
       label: 'Tryb dolnego panelu',
-      options: ['Automatyczna zmiana', 'Stała strona', 'Strona główna (auto powrót)']
+      options: ['Automatyczna zmiana', 'Strona główna (auto powrót)']
     },
     TapMode: {
       label: 'Ruch nadgarstka / Stuknięcie',
@@ -1507,7 +1507,7 @@ var I18N = {
       options: ['5 s', '8 s', '15 s', '30 s', '60 s']
     },
     BottomPage: {
-      label: 'Domyślna / stała strona',
+      label: 'Strona główna',
       options: ['Data (DATE)', 'Pogoda (WEATHER)', 'Trend temp. 12h (TREND)', 'Aktywność (FIT)']
     },
     pageSlots: ['Strona 1', 'Strona 2', 'Strona 3', 'Strona 4'],
